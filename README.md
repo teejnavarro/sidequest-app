@@ -124,3 +124,4 @@ Production address: https://sidequest-app-rho.vercel.app/ (updates on every merg
 - 2026-12-07 - SQ-011 plan approved (flight and hotel bookings): spec and plan in .gsd/bookings, design in Lavish 2026-12-07, single PR, migration 0013.
 - 2026-12-07 - SQ-011 PR #26 opened (flight and hotel bookings). Do not merge until migration 0013 is applied to production.
 - 2026-12-07 - SQ-011 merged as PR #26 (flight and hotel bookings, migration 0013).
+- 2026-12-07 - SQ-012 + SQ-017 plan approved (trip cost estimate, log a booking as a paid cost): spec and plan in .gsd/bookings-costs, design in Lavish 2026-12-07, single PR, migration 0014.
