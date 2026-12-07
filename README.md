@@ -121,3 +121,4 @@ Production address: https://sidequest-app-rho.vercel.app/ (updates on every merg
 - 2026-11-28 - SQ-029 merged as PR #22 and live-checked 2026-11-28 (fresh vs page session checks; no [auth] errors on prefetch).
 - 2026-11-28 - SQ-034 merged as PR #23 and live on 2026-11-28 (homepage scroll-story walkthrough).
 - 2026-11-29 - PR #24 merged: dev-only fix for the red "Could not validate `instant`" badge on trip pages. Next's background speed check now runs only on segments that export `instant` (none do). No production change; the owner confirmed the badge is gone on his dev server. Vercel preview first failed because the Neon free branch limit was full; old preview branches were deleted in Neon.
+- 2026-12-07 - SQ-011 plan approved (flight and hotel bookings): spec and plan in .gsd/bookings, design in Lavish 2026-12-07, single PR, migration 0013.
