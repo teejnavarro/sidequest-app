@@ -370,3 +370,93 @@ export const payment = pgTable(
     check("payment_method_check", sql`${table.method} in ('gcash', 'maya', 'bank', 'cash')`),
   ],
 );
+
+// A flight or a stay on the trip. Read by the schedule when it opens, never copied into
+// schedule_item. Bookings go with their trip. Flight times are wall-clock "HH:MM" exactly as
+// typed, each with its airport's IANA zone, and are never converted when saved; a stay uses
+// the trip's own clock (no zone stored).
+export const booking = pgTable(
+  "booking",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trip.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "flight" | "stay"
+    // The airline for a flight, the place name for a stay.
+    name: text("name").notNull(),
+    // Flight only.
+    flightNumber: text("flight_number"),
+    // An IATA code from the airport list, or null for "Other airport" (then the name is set).
+    fromCode: text("from_code"),
+    toCode: text("to_code"),
+    fromName: text("from_name"),
+    toName: text("to_name"),
+    // IANA zones, flight only.
+    fromZone: text("from_zone"),
+    toZone: text("to_zone"),
+    // The leaving day / check-in day, "YYYY-MM-DD".
+    startDay: date("start_day", { mode: "string" }).notNull(),
+    // "HH:MM". Required for a flight, optional for a stay.
+    startTime: text("start_time"),
+    // The landing day / check-out day, "YYYY-MM-DD".
+    endDay: date("end_day", { mode: "string" }).notNull(),
+    endTime: text("end_time"),
+    // Stay only.
+    address: text("address"),
+    reference: text("reference"),
+    notes: text("notes"),
+    // Whole units of the trip's currency. Null when left blank.
+    pricePerPerson: integer("price_per_person"),
+    // The trip's currency at the time the price was saved.
+    priceCurrency: text("price_currency"),
+    // No cascade from user, like idea.created_by: the account deletion story decides.
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id),
+    updatedBy: text("updated_by")
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("booking_tripId_idx").on(table.tripId),
+    check("booking_kind_check", sql`${table.kind} in ('flight', 'stay')`),
+    // A flight has a number, both zones, both times, and exactly one of code/name at each end.
+    check(
+      "booking_flight_check",
+      sql`${table.kind} <> 'flight' or (
+        ${table.flightNumber} is not null
+        and ${table.fromZone} is not null and ${table.toZone} is not null
+        and ${table.startTime} is not null and ${table.endTime} is not null
+        and (${table.fromCode} is null) <> (${table.fromName} is null)
+        and (${table.toCode} is null) <> (${table.toName} is null)
+      )`,
+    ),
+    // A stay has no flight fields and checks out after it checks in.
+    check(
+      "booking_stay_check",
+      sql`${table.kind} <> 'stay' or (
+        ${table.flightNumber} is null
+        and ${table.fromCode} is null and ${table.fromName} is null and ${table.fromZone} is null
+        and ${table.toCode} is null and ${table.toName} is null and ${table.toZone} is null
+        and ${table.endDay} > ${table.startDay}
+      )`,
+    ),
+    check(
+      "booking_time_format",
+      sql`(${table.startTime} is null or ${table.startTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        and (${table.endTime} is null or ${table.endTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$')`,
+    ),
+    check(
+      "booking_price_pair",
+      sql`(${table.pricePerPerson} is null) = (${table.priceCurrency} is null)`,
+    ),
+  ],
+);

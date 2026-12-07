@@ -20,6 +20,9 @@ const pages: [string, string][] = [
   ["src/app/trips/[tripId]/ideas/new/page.tsx", "Add an idea | Sidequest"],
   ["src/app/trips/[tripId]/ideas/[ideaId]/edit/page.tsx", "Edit idea | Sidequest"],
   ["src/app/trips/[tripId]/ideas/[ideaId]/delete/page.tsx", "Delete idea | Sidequest"],
+  ["src/app/trips/[tripId]/bookings/new/page.tsx", "Add a booking | Sidequest"],
+  ["src/app/trips/[tripId]/bookings/[bookingId]/edit/page.tsx", "Edit booking | Sidequest"],
+  ["src/app/trips/[tripId]/bookings/[bookingId]/delete/page.tsx", "Delete booking | Sidequest"],
   ["src/app/join/[code]/page.tsx", "You're invited | Sidequest"],
 ];
 

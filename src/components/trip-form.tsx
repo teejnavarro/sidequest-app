@@ -1,11 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CaretDown } from "@phosphor-icons/react";
 import { createTripAction, updateTripAction } from "@/app/trips/actions";
 import type { TripFormState, TripFormValues } from "@/lib/trip-form-state";
 import { formatTripDates, isCalendarDay } from "@/lib/trip-dates";
 import { CURRENCIES, TIME_ZONES, TIME_ZONE_GROUPS } from "@/lib/trip-options";
+import { SelectBox } from "@/components/form-fields";
 import { RouteLine } from "@/components/route-line";
 import {
   errorClass,
@@ -55,21 +55,6 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
       <legend className="mb-3 p-0 font-display text-[17px] font-bold">{title}</legend>
       {children}
     </fieldset>
-  );
-}
-
-// A dropdown with its own arrow, so the text lines up with the other boxes.
-function SelectBox({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative">
-      {children}
-      <CaretDown
-        size={18}
-        weight="bold"
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-muted"
-      />
-    </div>
   );
 }
 

@@ -13,8 +13,9 @@ import shotTrip from "./_home/shots/01-trip.png";
 import shotInvite from "./_home/shots/02-invite.png";
 import shotIdeas from "./_home/shots/03-ideas.png";
 import shotSchedule from "./_home/shots/04-schedule.png";
-import shotCosts from "./_home/shots/05-costs.png";
-import shotPay from "./_home/shots/06-pay.png";
+import shotBookings from "./_home/shots/05-bookings.png";
+import shotCosts from "./_home/shots/06-costs.png";
+import shotPay from "./_home/shots/07-pay.png";
 
 const DEMO_FACES = [
   { initials: "BA", color: "bg-face-1" },
@@ -67,6 +68,13 @@ const LEGS: { id: string; label: string; title: string; steps: Step[] }[] = [
     steps: [
       {
         number: "05",
+        headline: "Flights and stays, so no one digs through the group chat at the airport.",
+        line: "Add the flight and the hotel once. They land on the right days, each flight in its own airport's time.",
+        image: shotBookings,
+        alt: "Bookings tab for Siargao trip with a Manila to Siargao flight and a cottage stay",
+      },
+      {
+        number: "06",
         headline: "Who paid, who owes, and no awkward chats about it.",
         line: "Log a cost in seconds. Split it evenly, or say what each person had.",
         image: shotCosts,
@@ -80,7 +88,7 @@ const LEGS: { id: string; label: string; title: string; steps: Step[] }[] = [
     title: "After the trip",
     steps: [
       {
-        number: "06",
+        number: "07",
         headline: "Settle up with GCash, Maya or bank.",
         line: "Sidequest works out the fewest payments. Tap one to see their details and QR, then mark it paid.",
         image: shotPay,

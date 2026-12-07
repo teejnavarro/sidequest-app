@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getCurrentUserForPage: vi.fn(),
   getTripForMember: vi.fn(),
   listScheduleForMember: vi.fn(),
+  listBookingsForMember: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("not-found");
   }),
@@ -16,6 +17,7 @@ vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUserForPage: mocks.getCurrentUserForPage }));
 vi.mock("@/lib/trips", () => ({ getTripForMember: mocks.getTripForMember }));
 vi.mock("@/lib/schedule", () => ({ listScheduleForMember: mocks.listScheduleForMember }));
+vi.mock("@/lib/bookings", () => ({ listBookingsForMember: mocks.listBookingsForMember }));
 // The scroller draws nothing, so mark where it is used.
 vi.mock("@/components/scroll-to-today", () => ({
   ScrollToToday: ({ day }: { day: string }) => <i data-scroll-to={day} />,
@@ -70,6 +72,7 @@ beforeEach(() => {
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya Cruz", image: null });
   mocks.getTripForMember.mockResolvedValue(trip);
   mocks.listScheduleForMember.mockResolvedValue([]);
+  mocks.listBookingsForMember.mockResolvedValue([]);
 });
 
 afterEach(() => {

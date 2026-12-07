@@ -33,7 +33,7 @@ const NAME_MAX = 80;
 const AREA_MAX = 60;
 const NOTES_MAX = 500;
 const LINK_MAX = 500;
-const COST_MAX = 10_000_000;
+export const COST_MAX = 10_000_000;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const length = (value: string) => Array.from(value).length;

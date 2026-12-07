@@ -53,6 +53,11 @@ function daysBetween(from: string, to: string): number {
   return Math.round((parse(to).date.getTime() - parse(from).date.getTime()) / DAY_MS);
 }
 
+// The calendar day after `day` ("YYYY-MM-DD").
+export function dayAfter(day: string): string {
+  return new Date(parse(day).date.getTime() + DAY_MS).toISOString().slice(0, 10);
+}
+
 // Today's calendar day in the trip's own time zone ("YYYY-MM-DD"). A trip in Manila
 // starts when it is the trip's day in Manila, not in the viewer's place. An unknown zone
 // falls back to UTC. `now` is passed in so this stays a plain, testable function.

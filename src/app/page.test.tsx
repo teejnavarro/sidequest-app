@@ -116,7 +116,7 @@ describe("static page", () => {
     expect(html).toContain('href="https://github.com/teejnavarro/sidequest-app"');
   });
 
-  it("has one h1 and the six step headlines", () => {
+  it("has one h1 and the seven step headlines", () => {
     const html = renderStatic();
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain("Your trip, out of the group chat.");
@@ -125,11 +125,24 @@ describe("static page", () => {
       "One link for the group chat.",
       "Every &quot;we should totally go here&quot; in one place.",
       "One card per day, so nobody has to ask what time.",
+      "Flights and stays, so no one digs through the group chat at the airport.",
       "Who paid, who owes, and no awkward chats about it.",
       "Settle up with GCash, Maya or bank.",
     ]) {
       expect(html).toContain(headline);
     }
+  });
+
+  it("puts the Bookings step, with its screenshot, just before the Costs step", () => {
+    const html = renderStatic();
+    const bookings = html.indexOf("Flights and stays, so no one digs through the group chat at the airport.");
+    const bookingsShot = html.indexOf(
+      'alt="Bookings tab for Siargao trip with a Manila to Siargao flight and a cottage stay"',
+    );
+    const costs = html.indexOf("Who paid, who owes, and no awkward chats about it.");
+    expect(html.indexOf("One card per day, so nobody has to ask what time.")).toBeLessThan(bookings);
+    expect(bookings).toBeLessThan(bookingsShot);
+    expect(bookingsShot).toBeLessThan(costs);
   });
 
   it("shows the tools behind the app, with no name", () => {
@@ -144,7 +157,7 @@ describe("static page", () => {
 
   it("gives every screenshot a description", () => {
     const images = renderStatic().match(/<img[^>]*>/g) ?? [];
-    expect(images).toHaveLength(6);
+    expect(images).toHaveLength(7);
     for (const image of images) expect(image).toMatch(/alt="[^"]+"/);
   });
 });

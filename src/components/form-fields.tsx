@@ -1,7 +1,8 @@
+import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 import { IdeaTypeIcon } from "@/components/idea-type";
 import { errorClass, helpClass, labelClass } from "@/components/ui";
 
-// Small form pieces shared by the idea form and the schedule form.
+// Small form pieces shared by the idea, schedule, trip and booking forms.
 
 export function describedBy(id: string, error?: string, help?: string) {
   return [help ? `${id}-help` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
@@ -89,5 +90,20 @@ export function ChoiceChips({
         </span>
       ) : null}
     </fieldset>
+  );
+}
+
+// A dropdown with its own arrow, so the text lines up with the other boxes.
+export function SelectBox({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative">
+      {children}
+      <CaretDown
+        size={18}
+        weight="bold"
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-muted"
+      />
+    </div>
   );
 }
