@@ -1,9 +1,10 @@
 import "server-only";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
 import { booking, trip } from "@/db/trip-schema";
 import { airportByCode } from "@/lib/airports";
+import { sortBookings } from "@/lib/booking-schedule";
 import type { BookingInput, FlightEndInput } from "@/lib/booking-input";
 import type { BookingView, FlightEnd } from "@/lib/booking-view";
 import { firstNameOf } from "@/lib/display-name";
@@ -129,12 +130,12 @@ export async function listBookingsForMember(
   userId: string,
 ): Promise<BookingView[]> {
   const rows = await db
-    .select(columns)
+    .select({ ...columns, tripZone: trip.timeZone })
     .from(booking)
     .innerJoin(user, eq(user.id, booking.updatedBy))
-    .where(and(eq(booking.tripId, tripId), isMemberOf(tripId, userId)))
-    .orderBy(asc(booking.startDay), asc(booking.createdAt));
-  return rows.map(toView);
+    .innerJoin(trip, eq(trip.id, booking.tripId))
+    .where(and(eq(booking.tripId, tripId), isMemberOf(tripId, userId)));
+  return sortBookings(rows.map(toView), rows[0]?.tripZone ?? "UTC");
 }
 
 // One booking, or null when it does not exist, belongs to another trip, or the person is not
