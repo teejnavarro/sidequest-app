@@ -60,6 +60,8 @@ async function AddBookingContent({
             tripId={trip.id}
             currency={trip.currency}
             place={timeZonePlace(trip.timeZone)}
+            tripStart={trip.startDate}
+            tripEnd={trip.endDate}
             values={{ ...emptyBookingValues, kind }}
           />
         </div>

@@ -35,6 +35,8 @@ async function EditBookingContent({ params }: { params: Params }) {
             bookingId={booking.id}
             currency={trip.currency}
             place={timeZonePlace(trip.timeZone)}
+            tripStart={trip.startDate}
+            tripEnd={trip.endDate}
             values={valuesFromBooking(booking)}
           />
         </div>

@@ -11,6 +11,7 @@ import { OTHER_AIRPORT, airportByCode, airportGroups } from "@/lib/airports";
 import type { BookingErrors } from "@/lib/booking-input";
 import type { BookingFormState, BookingFormValues } from "@/lib/booking-form-state";
 import { currencySymbol } from "@/lib/idea-options";
+import { dayAfter } from "@/lib/trip-dates";
 import { TIME_ZONES, TIME_ZONE_GROUPS, timeZonePlace } from "@/lib/trip-options";
 
 type BookingFormProps = {
@@ -18,6 +19,9 @@ type BookingFormProps = {
   currency: string;
   // The trip's place name for the stay's clock, such as "Vietnam".
   place: string | null;
+  // The trip's first and last day: the date boxes only offer these days.
+  tripStart: string;
+  tripEnd: string;
   values: BookingFormValues;
 } & ({ mode: "create" } | { mode: "edit"; bookingId: string });
 
@@ -44,7 +48,11 @@ function FlightEnd({
   pickLabel,
   values,
   errors,
+  tripStart,
+  tripEnd,
 }: {
+  tripStart: string;
+  tripEnd: string;
   side: "from" | "to";
   title: string;
   pickLabel: string;
@@ -137,6 +145,8 @@ function FlightEnd({
             id={day}
             name={day}
             type="date"
+            min={tripStart}
+            max={side === "to" ? dayAfter(tripEnd) : tripEnd}
             defaultValue={values[day]}
             aria-invalid={errors[day] ? true : undefined}
             aria-describedby={describedBy(day, errors[day])}
@@ -223,6 +233,8 @@ export function BookingForm(props: BookingFormProps) {
                   id="startDay"
                   name="startDay"
                   type="date"
+                  min={props.tripStart}
+                  max={props.tripEnd}
                   defaultValue={values.startDay}
                   aria-invalid={errors.startDay ? true : undefined}
                   aria-describedby={describedBy("startDay", errors.startDay)}
@@ -247,6 +259,8 @@ export function BookingForm(props: BookingFormProps) {
                   id="endDay"
                   name="endDay"
                   type="date"
+                  min={props.tripStart}
+                  max={props.tripEnd}
                   defaultValue={values.endDay}
                   aria-invalid={errors.endDay ? true : undefined}
                   aria-describedby={describedBy("endDay", errors.endDay)}
@@ -278,8 +292,8 @@ export function BookingForm(props: BookingFormProps) {
               {textField("flightNumber", "Flight number", { placeholder: "5J 5741" })}
             </div>
           </Group>
-          <FlightEnd side="from" title="Leaving" pickLabel="From" values={values} errors={errors} />
-          <FlightEnd side="to" title="Arriving" pickLabel="To" values={values} errors={errors} />
+          <FlightEnd side="from" title="Leaving" pickLabel="From" values={values} errors={errors} tripStart={props.tripStart} tripEnd={props.tripEnd} />
+          <FlightEnd side="to" title="Arriving" pickLabel="To" values={values} errors={errors} tripStart={props.tripStart} tripEnd={props.tripEnd} />
           <p className="-mt-2 text-[13px] text-muted">
             Type the times as they&apos;re printed on the ticket.
           </p>

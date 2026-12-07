@@ -7,6 +7,7 @@ import { validateBookingInput } from "@/lib/booking-input";
 import type { BookingFormState, BookingFormValues } from "@/lib/booking-form-state";
 import { emptyBookingValues } from "@/lib/booking-form-state";
 import { getCurrentUser } from "@/lib/current-user";
+import { getTripForMember } from "@/lib/trips";
 
 // Only these named fields are ever read from the form, plus the trip and booking ids. The ids
 // only say WHICH trip or booking: who may add, change or delete is decided inside the
@@ -43,8 +44,14 @@ export async function createBookingAction(
   const tripId = readId(formData, "tripId");
   if (tripId === "") redirect("/trips");
 
+  // Days are checked against the trip's dates. Not in the trip: back to the list, like a save
+  // that changed nothing.
+  const trip = await getTripForMember(tripId, user.id).catch(() => undefined);
+  if (trip === null) redirect(listAddress(tripId)); // keep outside try/catch
+  if (trip === undefined) return { errors: { form: SAVE_FAILED }, values: readValues(formData) };
+
   const values = readValues(formData);
-  const result = validateBookingInput(values);
+  const result = validateBookingInput(values, trip);
   if (!result.ok) return { errors: result.errors, values };
 
   let id: string | null;
@@ -70,8 +77,14 @@ export async function updateBookingAction(
   if (tripId === "") redirect("/trips");
   if (bookingId === "") redirect(listAddress(tripId));
 
+  // Days are checked against the trip's dates. Not in the trip: back to the list, like a save
+  // that changed nothing.
+  const trip = await getTripForMember(tripId, user.id).catch(() => undefined);
+  if (trip === null) redirect(listAddress(tripId)); // keep outside try/catch
+  if (trip === undefined) return { errors: { form: SAVE_FAILED }, values: readValues(formData) };
+
   const values = readValues(formData);
-  const result = validateBookingInput(values);
+  const result = validateBookingInput(values, trip);
   if (!result.ok) return { errors: result.errors, values };
 
   try {
