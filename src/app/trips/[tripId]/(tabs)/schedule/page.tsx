@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarPlus, Lightbulb } from "@phosphor-icons/react/dist/ssr";
+import { AirplaneTilt, Bed, CalendarPlus, Lightbulb } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { listScheduleForMember, type ScheduleListItem } from "@/lib/schedule";
+import { listBookingsForMember } from "@/lib/bookings";
+import { mergeDay, scheduleRowsFor, type BookingRow } from "@/lib/booking-schedule";
 import { tripDays, whenLabel } from "@/lib/schedule-options";
 import { todayInZone } from "@/lib/trip-dates";
 import { ScrollToToday } from "@/components/scroll-to-today";
@@ -48,6 +50,28 @@ function ItemRow({ item, tripId }: { item: ScheduleListItem; tripId: string }) {
   );
 }
 
+// A booking's row: the same grid as an item, in a blue fill, opening the booking's card.
+function BookingRowItem({ row, tripId }: { row: BookingRow; tripId: string }) {
+  const Icon = row.kind === "flight" ? AirplaneTilt : Bed;
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <Link
+        href={`/trips/${tripId}/bookings#booking-${row.bookingId}`}
+        className={`-mx-2.5 grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 rounded-xl bg-blue-soft px-2.5 py-2.5 ${focusRing}`}
+      >
+        <span className="text-[13px] font-bold text-blue-text tabular-nums">{row.when}</span>
+        <span className="text-[15px] font-bold wrap-anywhere">{row.title}</span>
+        {row.detail ? (
+          <span className="col-start-2 text-xs text-muted wrap-anywhere">
+            <Icon size={14} weight="bold" aria-hidden="true" className="mr-1 inline align-text-bottom text-blue-text" />
+            {row.detail}
+          </span>
+        ) : null}
+      </Link>
+    </li>
+  );
+}
+
 // A day's card. Today's card has a blue edge and a "Today" tag.
 function DayCard({
   id,
@@ -55,6 +79,7 @@ function DayCard({
   note,
   isToday = false,
   items,
+  rows = [],
   tripId,
 }: {
   id?: string;
@@ -62,8 +87,10 @@ function DayCard({
   note?: string;
   isToday?: boolean;
   items: ScheduleListItem[];
+  rows?: BookingRow[];
   tripId: string;
 }) {
+  const entries = mergeDay(items, rows);
   return (
     <section
       id={id}
@@ -74,11 +101,15 @@ function DayCard({
         <h2 className="text-[17px]">{title}</h2>
         {isToday ? <span className={softTag}>Today</span> : note ? <p className="text-[13px] text-muted">{note}</p> : null}
       </div>
-      {items.length > 0 ? (
+      {entries.length > 0 ? (
         <ul>
-          {items.map((item) => (
-            <ItemRow key={item.id} item={item} tripId={tripId} />
-          ))}
+          {entries.map((entry) =>
+            entry.type === "item" ? (
+              <ItemRow key={entry.item.id} item={entry.item} tripId={tripId} />
+            ) : (
+              <BookingRowItem key={entry.row.key} row={entry.row} tripId={tripId} />
+            ),
+          )}
         </ul>
       ) : (
         <p className="py-1 text-sm text-muted">Nothing planned yet.</p>
@@ -96,8 +127,16 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
 
-  const items = await listScheduleForMember(tripId, user.id);
+  const [items, bookings] = await Promise.all([
+    listScheduleForMember(tripId, user.id),
+    listBookingsForMember(tripId, user.id),
+  ]);
   const days = tripDays(trip.startDate, trip.endDate);
+  const bookingRows = scheduleRowsFor(
+    bookings,
+    trip.timeZone,
+    days.map((day) => day.day),
+  );
   const today = todayInZone(trip.timeZone, new Date());
   const todayIsTripDay = days.some((day) => day.day === today);
   const tripDaySet = new Set(days.map((day) => day.day));
@@ -113,6 +152,7 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
           note={`Day ${day.number}`}
           isToday={day.day === today}
           items={items.filter((item) => item.day === day.day)}
+          rows={bookingRows.filter((row) => row.day === day.day)}
           tripId={tripId}
         />
       ))}
