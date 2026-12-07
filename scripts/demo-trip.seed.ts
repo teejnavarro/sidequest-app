@@ -65,6 +65,7 @@ describe("demo trip", () => {
     const trips = await import("@/lib/trips");
     const ideas = await import("@/lib/ideas");
     const schedule = await import("@/lib/schedule");
+    const bookings = await import("@/lib/bookings");
     const costs = await import("@/lib/costs");
     const payments = await import("@/lib/payments");
     const { putImage, deleteImages } = await import("@/lib/blob-store");
@@ -214,13 +215,49 @@ describe("demo trip", () => {
 
     // 5. The schedule: Day 1 to Day 3.
     const placed = [
-      await schedule.addNewItem(tripId, BEA, { kind: "new", name: "Check in at the cottage", notes: null, day: days[0]!, slot: "afternoon", time: null }),
       await schedule.addIdeaToSchedule(tripId, BEA, { kind: "idea", ideaId: kayak, day: days[1]!, slot: "morning", time: null }),
       await schedule.addNewItem(tripId, BEA, { kind: "new", name: "Lunch at Kermit", notes: null, day: days[1]!, slot: "time", time: "13:00" }),
       await schedule.addIdeaToSchedule(tripId, BEA, { kind: "idea", ideaId: bonfire, day: days[1]!, slot: "evening", time: null }),
       await schedule.addNewItem(tripId, BEA, { kind: "new", name: "Rest day in General Luna", notes: null, day: days[2]!, slot: "full", time: null }),
     ];
     if (placed.some((id) => !id)) throw new Error("Could not fill the schedule.");
+
+    // Bookings, added by Bea: the made-up flights there and back, and the stay.
+    const flightEnds = (from: string, to: string) => ({
+      from: { code: from, name: null, zone: "Asia/Manila" },
+      to: { code: to, name: null, zone: "Asia/Manila" },
+    });
+    const flight = (flightNumber: string, from: string, to: string, day: string, leaves: string, lands: string, reference: string | null, price: number | null) =>
+      bookings.createBooking(tripId, BEA, {
+        kind: "flight",
+        name: "Cebu Pacific",
+        flightNumber,
+        ...flightEnds(from, to),
+        startDay: day,
+        startTime: leaves,
+        endDay: day,
+        endTime: lands,
+        reference,
+        notes: null,
+        pricePerPerson: price,
+      });
+    const madeBookings = [
+      await flight("5J 5291", "MNL", "IAO", days[0]!, "05:50", "07:30", "QX7RTA", 3500),
+      await bookings.createBooking(tripId, BEA, {
+        kind: "stay",
+        name: "Lagoon View Cottages",
+        address: "Tourism Rd, General Luna, Siargao",
+        startDay: days[0]!,
+        startTime: "14:00",
+        endDay: days[4]!,
+        endTime: "11:00",
+        reference: "4417-2209",
+        notes: null,
+        pricePerPerson: 4200,
+      }),
+      await flight("5J 5292", "IAO", "MNL", days[4]!, "12:20", "14:00", null, null),
+    ];
+    if (madeBookings.some((id) => !id)) throw new Error("Could not add the bookings.");
 
     // 6. Costs. Money is in centavos. Everything goes through createCost, so the balances are real.
     const everyone = [spots.bea, spots.migs, spots.jo, spots.rica];
