@@ -1,7 +1,7 @@
 import { isBlankLooking } from "@/lib/display-name";
 import { OTHER_AIRPORT, airportByCode } from "@/lib/airports";
 import { COST_MAX } from "@/lib/idea-input";
-import { isCalendarDay } from "@/lib/trip-dates";
+import { dayAfter, formatTripRange, isCalendarDay } from "@/lib/trip-dates";
 import { TIME_ZONES } from "@/lib/trip-options";
 import { wallClockToInstant } from "@/lib/zoned-time";
 
@@ -76,7 +76,10 @@ function multiline(value: string): string | null {
   return isBlankLooking(kept) ? null : kept;
 }
 
-export function validateBookingInput(raw: Record<string, unknown>): BookingInputResult {
+export function validateBookingInput(
+  raw: Record<string, unknown>,
+  trip: { startDate: string; endDate: string },
+): BookingInputResult {
   const errors: BookingErrors = {};
   const isStay = text(raw.kind) === "stay";
 
@@ -92,6 +95,19 @@ export function validateBookingInput(raw: Record<string, unknown>): BookingInput
   const endDay = text(raw.endDay);
   if (!isCalendarDay(startDay)) errors.startDay = isStay ? "Pick the check-in day." : "Pick the day it leaves.";
   if (!isCalendarDay(endDay)) errors.endDay = isStay ? "Pick the check-out day." : "Pick the day it lands.";
+
+  // Days must fall in the trip; a flight may land the day after the last day (red-eye home).
+  const inTrip = (day: string, last: string) => day >= trip.startDate && day <= last;
+  if (isCalendarDay(startDay) && !inTrip(startDay, trip.endDate)) {
+    errors.startDay = `Pick a day during the trip (${formatTripRange(trip.startDate, trip.endDate)}).`;
+  }
+  if (isCalendarDay(endDay)) {
+    if (isStay && !inTrip(endDay, trip.endDate)) {
+      errors.endDay = `Pick a day during the trip (${formatTripRange(trip.startDate, trip.endDate)}).`;
+    } else if (!isStay && !inTrip(endDay, dayAfter(trip.endDate))) {
+      errors.endDay = `Pick a day during the trip or the day after (${formatTripRange(trip.startDate, dayAfter(trip.endDate))}).`;
+    }
+  }
 
   // Times: required for a flight, optional for a stay.
   const timeFor = (field: "startTime" | "endTime"): string | null => {
