@@ -133,6 +133,18 @@ describe("static page", () => {
     }
   });
 
+  it("puts the Bookings step, with its screenshot, just before the Costs step", () => {
+    const html = renderStatic();
+    const bookings = html.indexOf("Flights and stays, so no one digs through the group chat at the airport.");
+    const bookingsShot = html.indexOf(
+      'alt="Bookings tab for Siargao trip with a Manila to Siargao flight and a cottage stay"',
+    );
+    const costs = html.indexOf("Who paid, who owes, and no awkward chats about it.");
+    expect(html.indexOf("One card per day, so nobody has to ask what time.")).toBeLessThan(bookings);
+    expect(bookings).toBeLessThan(bookingsShot);
+    expect(bookingsShot).toBeLessThan(costs);
+  });
+
   it("shows the tools behind the app, with no name", () => {
     const html = renderStatic();
     expect(html).toContain("Behind the scenes");

@@ -1,0 +1,240 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { validateBookingInput, type BookingInput } from "./booking-input";
+
+// Runs the bookings privacy layer against the real dev database, with made-up people and
+// trips that are deleted afterwards. Run with: npm.cmd run test:dev-db
+//
+// Safety rules (the same as schedule.dev-db.test.ts):
+// - The address comes from .env.development.local and nowhere else. No fallback: if that
+//   file can't be used, the run stops before connecting to anything.
+// - Nothing prints the address.
+// - Every row this test adds has an id starting with ID_PREFIX, and cleanup removes only
+//   those rows, including any left by an earlier run that crashed.
+
+vi.mock("server-only", () => ({}));
+
+const ID_PREFIX = "qa-dev-bookings-";
+const RUN = crypto.randomUUID();
+const OWNER = `${ID_PREFIX}owner-${RUN}`;
+const MEMBER = `${ID_PREFIX}member-${RUN}`;
+const STRANGER = `${ID_PREFIX}stranger-${RUN}`;
+const LEAVER = `${ID_PREFIX}leaver-${RUN}`;
+const OWNER_TWO = `${ID_PREFIX}owner-two-${RUN}`;
+
+const tripInput = {
+  name: "Saigon long weekend",
+  startDate: "2027-03-12",
+  endDate: "2027-03-15",
+  timeZone: "Asia/Ho_Chi_Minh",
+  currency: "PHP",
+  destination: null,
+};
+
+function input(raw: Record<string, unknown>): BookingInput {
+  const result = validateBookingInput(raw, tripInput);
+  if (!result.ok) throw new Error(`test input refused: ${JSON.stringify(result.errors)}`);
+  return result.value;
+}
+
+const flight = input({
+  kind: "flight",
+  name: "Cebu Pacific",
+  flightNumber: "5J 5741",
+  fromAirport: "MNL",
+  toAirport: "SGN",
+  startDay: "2027-03-12",
+  startTime: "08:15",
+  endDay: "2027-03-12",
+  endTime: "09:55",
+  reference: "QX7RTA",
+  pricePerPerson: "4,800",
+});
+
+const stay = input({
+  kind: "stay",
+  name: "Lagoon View Cottages",
+  address: "Tourism Rd\nDistrict 1",
+  startDay: "2027-03-12",
+  startTime: "14:00",
+  endDay: "2027-03-15",
+  endTime: "",
+});
+
+function devDatabaseAddress(): string {
+  let address: string | undefined;
+  try {
+    address = parseEnv(readFileSync(".env.development.local", "utf8")).DATABASE_URL;
+  } catch {
+    throw new Error("Stopped: could not load .env.development.local. Nothing was contacted.");
+  }
+  if (!address || !URL.canParse(address)) {
+    throw new Error("Stopped: no usable DATABASE_URL in .env.development.local. Nothing was contacted.");
+  }
+  return address;
+}
+
+describe("bookings privacy layer on the dev database", () => {
+  let dbModule: typeof import("./db");
+  let trips: typeof import("./trips");
+  let bookings: typeof import("./bookings");
+  let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
+  let orm: typeof import("drizzle-orm");
+  let tripA: string; // owned by OWNER; MEMBER is a member, LEAVER joined and left
+  let tripB: string; // a different group, owned by OWNER_TWO
+
+  async function cleanUp() {
+    const { db } = dbModule;
+    const { like, or } = orm;
+    // Bookings first: they point at test users without a cascade.
+    await db
+      .delete(schema.booking)
+      .where(or(like(schema.booking.createdBy, `${ID_PREFIX}%`), like(schema.booking.updatedBy, `${ID_PREFIX}%`)));
+    await db.delete(schema.trip).where(like(schema.trip.ownerId, `${ID_PREFIX}%`));
+    await db.delete(schema.tripMember).where(like(schema.tripMember.userId, `${ID_PREFIX}%`));
+    await db.delete(schema.user).where(like(schema.user.id, `${ID_PREFIX}%`));
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv("DATABASE_URL", devDatabaseAddress());
+    vi.stubEnv("PREVIEW_DATABASE_URL", "");
+    dbModule = await import("./db");
+    trips = await import("./trips");
+    bookings = await import("./bookings");
+    schema = {
+      ...(await import("@/db/trip-schema")),
+      ...(await import("@/db/auth-schema")),
+    };
+    orm = await import("drizzle-orm");
+
+    await cleanUp(); // rows left by an earlier run that crashed
+    await dbModule.db.insert(schema.user).values(
+      [OWNER, MEMBER, STRANGER, LEAVER, OWNER_TWO].map((id, index) => ({
+        id,
+        name: ["Maya Test", "Ben Test", "Cho Test", "Lea Test", "Rey Test"][index],
+        email: `${id}@example.test`,
+      })),
+    );
+    tripA = await trips.createTrip(OWNER, tripInput);
+    tripB = await trips.createTrip(OWNER_TWO, { ...tripInput, name: "Another group" });
+    await dbModule.db.insert(schema.tripMember).values([
+      { tripId: tripA, userId: MEMBER },
+      { tripId: tripA, userId: LEAVER },
+    ]);
+    expect(await trips.leaveTrip(tripA, LEAVER)).toBe("ok");
+  });
+
+  afterAll(async () => {
+    if (!dbModule) return;
+    await cleanUp();
+    const { like, or } = orm;
+    const { db } = dbModule;
+    expect(
+      await db
+        .select()
+        .from(schema.booking)
+        .where(or(like(schema.booking.createdBy, `${ID_PREFIX}%`), like(schema.booking.updatedBy, `${ID_PREFIX}%`))),
+    ).toEqual([]);
+    expect(await db.select().from(schema.user).where(like(schema.user.id, `${ID_PREFIX}%`))).toEqual([]);
+    expect(await db.select().from(schema.trip).where(like(schema.trip.ownerId, `${ID_PREFIX}%`))).toEqual([]);
+  });
+
+  it("lets a member add a flight, read back in each airport's own time, with the trip's currency", async () => {
+    const id = await bookings.createBooking(tripA, MEMBER, flight);
+    expect(id).toEqual(expect.any(String));
+
+    const view = await bookings.getBookingForMember(tripA, id!, OWNER);
+    expect(view).toMatchObject({
+      kind: "flight",
+      airline: "Cebu Pacific",
+      flightNumber: "5J 5741",
+      from: { code: "MNL", label: "MNL", place: "Manila", zone: "Asia/Manila", day: "2027-03-12", time: "08:15" },
+      to: { code: "SGN", label: "SGN", place: "Ho Chi Minh City", zone: "Asia/Ho_Chi_Minh", day: "2027-03-12", time: "09:55" },
+      durationMinutes: 160,
+      reference: "QX7RTA",
+      pricePerPerson: 4800,
+      priceCurrency: "PHP",
+      updatedBy: "Ben",
+    });
+    expect(JSON.stringify(await bookings.listBookingsForMember(tripA, OWNER))).not.toContain("@example.test");
+  });
+
+  it("lets a member add, edit and delete a stay, and records who changed it", async () => {
+    const id = (await bookings.createBooking(tripA, OWNER, stay))!;
+    expect(await bookings.getBookingForMember(tripA, id, MEMBER)).toMatchObject({
+      kind: "stay",
+      name: "Lagoon View Cottages",
+      address: "Tourism Rd\nDistrict 1",
+      checkIn: { day: "2027-03-12", time: "14:00" },
+      checkOut: { day: "2027-03-15", time: null },
+      nights: 3,
+      pricePerPerson: null,
+      priceCurrency: null,
+      updatedBy: "Maya",
+    });
+
+    const changed = input({ kind: "stay", name: "Bamboo House", startDay: "2027-03-13", endDay: "2027-03-14", pricePerPerson: "1,200" });
+    await expect(bookings.updateBooking(tripA, id, MEMBER, changed)).resolves.toBe(true);
+    expect(await bookings.getBookingForMember(tripA, id, OWNER)).toMatchObject({
+      name: "Bamboo House",
+      address: null,
+      checkIn: { day: "2027-03-13", time: null },
+      nights: 1,
+      pricePerPerson: 1200,
+      priceCurrency: "PHP",
+      updatedBy: "Ben",
+    });
+
+    // A flight's input never rewrites a stay.
+    await expect(bookings.updateBooking(tripA, id, OWNER, flight)).resolves.toBe(false);
+    expect(await bookings.getBookingForMember(tripA, id, OWNER)).toMatchObject({ kind: "stay", name: "Bamboo House" });
+
+    await expect(bookings.deleteBooking(tripA, id, MEMBER)).resolves.toBe(true);
+    await expect(bookings.getBookingForMember(tripA, id, OWNER)).resolves.toBeNull();
+    await expect(bookings.deleteBooking(tripA, id, MEMBER)).resolves.toBe(false);
+  });
+
+  it.each([
+    ["a stranger", () => STRANGER],
+    ["a person who left the trip", () => LEAVER],
+    ["a member of another trip", () => OWNER_TWO],
+  ])("gives %s nothing: no list, no booking, and nothing added, changed or deleted", async (_label, who) => {
+    const outsider = who();
+    const id = (await bookings.createBooking(tripA, OWNER, stay))!;
+    const sneaky = input({ kind: "stay", name: "Sneaky", startDay: "2027-03-12", endDay: "2027-03-13" });
+
+    await expect(bookings.listBookingsForMember(tripA, outsider)).resolves.toEqual([]);
+    await expect(bookings.getBookingForMember(tripA, id, outsider)).resolves.toBeNull();
+    await expect(bookings.createBooking(tripA, outsider, sneaky)).resolves.toBeNull();
+    await expect(bookings.updateBooking(tripA, id, outsider, sneaky)).resolves.toBe(false);
+    await expect(bookings.deleteBooking(tripA, id, outsider)).resolves.toBe(false);
+
+    const after = await bookings.listBookingsForMember(tripA, OWNER);
+    expect(after.some((view) => view.kind === "stay" && view.name === "Sneaky")).toBe(false);
+    expect(await bookings.getBookingForMember(tripA, id, OWNER)).toMatchObject({ name: "Lagoon View Cottages", updatedBy: "Maya" });
+  });
+
+  it("keeps two groups apart: a booking id never works through the other trip", async () => {
+    const inB = (await bookings.createBooking(tripB, OWNER_TWO, stay))!;
+    await expect(bookings.getBookingForMember(tripA, inB, OWNER)).resolves.toBeNull();
+    await expect(bookings.updateBooking(tripA, inB, OWNER, stay)).resolves.toBe(false);
+    await expect(bookings.deleteBooking(tripA, inB, OWNER)).resolves.toBe(false);
+    await expect(bookings.getBookingForMember(tripB, inB, OWNER_TWO)).resolves.not.toBeNull();
+  });
+
+  it("deletes a trip's bookings with the trip (P2)", async () => {
+    const doomed = await trips.createTrip(OWNER, { ...tripInput, name: "Doomed trip" });
+    await bookings.createBooking(doomed, OWNER, flight);
+    await bookings.createBooking(doomed, OWNER, stay);
+    const kept = (await bookings.createBooking(tripB, OWNER_TWO, stay))!;
+    const rowsOf = (trip: string) =>
+      dbModule.db.select().from(schema.booking).where(orm.eq(schema.booking.tripId, trip));
+    expect(await rowsOf(doomed)).toHaveLength(2);
+
+    await expect(trips.deleteTripForOwner(doomed, OWNER)).resolves.toBe(true);
+    expect(await rowsOf(doomed)).toEqual([]);
+    // Another group's bookings are untouched.
+    await expect(bookings.getBookingForMember(tripB, kept, OWNER_TWO)).resolves.not.toBeNull();
+  });
+});
