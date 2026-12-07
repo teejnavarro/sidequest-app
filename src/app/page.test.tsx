@@ -116,7 +116,7 @@ describe("static page", () => {
     expect(html).toContain('href="https://github.com/teejnavarro/sidequest-app"');
   });
 
-  it("has one h1 and the six step headlines", () => {
+  it("has one h1 and the seven step headlines", () => {
     const html = renderStatic();
     expect(html.match(/<h1[ >]/g)).toHaveLength(1);
     expect(html).toContain("Your trip, out of the group chat.");
@@ -125,6 +125,7 @@ describe("static page", () => {
       "One link for the group chat.",
       "Every &quot;we should totally go here&quot; in one place.",
       "One card per day, so nobody has to ask what time.",
+      "Flights and stays, so no one digs through the group chat at the airport.",
       "Who paid, who owes, and no awkward chats about it.",
       "Settle up with GCash, Maya or bank.",
     ]) {
@@ -144,7 +145,7 @@ describe("static page", () => {
 
   it("gives every screenshot a description", () => {
     const images = renderStatic().match(/<img[^>]*>/g) ?? [];
-    expect(images).toHaveLength(6);
+    expect(images).toHaveLength(7);
     for (const image of images) expect(image).toMatch(/alt="[^"]+"/);
   });
 });
