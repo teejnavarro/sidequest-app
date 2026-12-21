@@ -3,15 +3,20 @@ import {
   Airplane,
   AirplaneTilt,
   Bed,
+  CaretRight,
+  CheckCircle,
   Coins,
   MapTrifold,
   PencilSimple,
+  Receipt,
   Ticket,
 } from "@phosphor-icons/react/dist/ssr";
 import { CopyButton } from "@/components/copy-button";
 import { cardClass, smallQuietButton } from "@/components/ui";
 import type { BookingView, FlightEnd } from "@/lib/booking-view";
+import { bookingTitle } from "@/lib/cost-form-state";
 import { formatCost } from "@/lib/idea-options";
+import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/schedule-options";
 import { durationLabel } from "@/lib/zoned-time";
 
@@ -101,7 +106,7 @@ function StayPanel({ view }: { view: Extract<BookingView, { kind: "stay" }> }) {
 // A booking on the Bookings tab. The id lets the schedule link straight to it.
 export function BookingCard({ view, tripId }: { view: BookingView; tripId: string }) {
   const isFlight = view.kind === "flight";
-  const title = isFlight ? `${view.airline} ${view.flightNumber}` : view.name;
+  const title = bookingTitle(view);
   const line = isFlight
     ? view.from.day === view.to.day
       ? dayLabel(view.from.day)
@@ -165,6 +170,25 @@ export function BookingCard({ view, tripId }: { view: BookingView; tripId: strin
       <p className="text-[13px] whitespace-pre-line text-muted wrap-anywhere">
         {view.notes ? `${view.notes} · ` : ""}Last changed by {view.updatedBy}
       </p>
+
+      {view.logged ? (
+        <div className="grid min-h-8 grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-2 text-sm">
+          <CheckCircle size={17} weight="fill" aria-hidden="true" className="text-owed" />
+          <span className="wrap-anywhere">
+            Logged in Costs: <b className="tabular-nums">{formatMoney(view.logged.amount, view.logged.currency)}</b>, paid by{" "}
+            {view.logged.paidBy.isYou ? "you" : view.logged.paidBy.firstName}
+          </span>
+          <Link href={`/trips/${tripId}/costs/${view.logged.costId}`} className={smallQuietButton}>
+            See cost
+            <CaretRight size={16} weight="bold" aria-hidden="true" />
+          </Link>
+        </div>
+      ) : (
+        <Link href={`/trips/${tripId}/costs/new?booking=${view.id}`} className={`${smallQuietButton} w-full`}>
+          <Receipt size={18} weight="bold" aria-hidden="true" />
+          Log this as a paid cost
+        </Link>
+      )}
 
       <Link
         href={`/trips/${tripId}/bookings/${view.id}/edit`}
