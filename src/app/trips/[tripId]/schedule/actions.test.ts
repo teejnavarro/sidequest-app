@@ -110,6 +110,7 @@ describe("addToScheduleAction", () => {
     expect(mocks.addIdeaToSchedule).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/schedule");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/ideas");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("adds an approved idea and ignores a name sent with it", async () => {
@@ -196,6 +197,7 @@ describe("moveScheduleItemAction", () => {
       time: "19:30",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/schedule");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("takes the kind from the saved item, not from the form", async () => {
@@ -278,6 +280,7 @@ describe("removeScheduleItemAction", () => {
     expect(mocks.removeScheduleItem).toHaveBeenCalledWith("trip-1", "item-1", "u1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/schedule");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/ideas");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("ignores extra fields such as userId", async () => {

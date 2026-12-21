@@ -1,8 +1,10 @@
+import type { BookingView } from "@/lib/booking-view";
 import type { CostDetails } from "@/lib/costs";
 import type { CostErrors, CostInput, CostRaw } from "@/lib/cost-input";
 import { costCategoryOf } from "@/lib/cost-options";
 import { firstNameOf } from "@/lib/display-name";
-import { amountText, effectiveRateText, formatMoney, rateText, splitEqually } from "@/lib/money";
+import { formatCost } from "@/lib/idea-options";
+import { amountText, effectiveRateText, formatMoney, minorDigits, rateText, splitEqually } from "@/lib/money";
 import { dayLabel } from "@/lib/schedule-options";
 
 // What the cost form remembers between tries, and the review shown before saving. Lives
@@ -289,3 +291,34 @@ export type DeleteCostState = { error?: string };
 
 // The Cost page's "Add photo" box: an error to show under the hero, or nothing.
 export type CostPhotoState = { error?: string };
+
+// "Cebu Pacific 5J 5291" for a flight, the place's name for a stay.
+export function bookingTitle(view: BookingView): string {
+  return view.kind === "flight" ? `${view.airline} ${view.flightNumber}` : view.name;
+}
+
+// What the Log a cost form starts with when it is opened from a booking (SQ-017). The amount
+// is the price per person times everyone in the trip, only when the price is in the trip's
+// currency; otherwise it stays empty for the person to type.
+export function costValuesFromBooking(
+  view: BookingView,
+  options: { currency: string; peopleCount: number },
+): { description: string; amount: string; category: string; help: string | null } {
+  const description =
+    view.kind === "flight"
+      ? `Flight ${view.from.label} → ${view.to.label}, ${bookingTitle(view)}`
+      : view.name;
+  const category = view.kind === "flight" ? "transport" : "lodging";
+  const { currency, peopleCount } = options;
+  if (view.pricePerPerson === null || view.priceCurrency !== currency) {
+    return { description, amount: "", category, help: null };
+  }
+  const minor = view.pricePerPerson * 10 ** minorDigits(currency) * peopleCount;
+  const people = peopleCount === 1 ? "1 person" : `${peopleCount} people`;
+  return {
+    description,
+    amount: amountText(minor, currency),
+    category,
+    help: `${formatCost(view.pricePerPerson, currency)} each × ${people}, from the booking. Change it to what was really paid.`,
+  };
+}

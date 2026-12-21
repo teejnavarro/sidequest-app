@@ -68,7 +68,22 @@ function readOwn(formData: FormData, sharedBy: string[]): Record<string, string>
 // shape check only; who may save is decided in the query.
 const COST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The booking a new cost was logged from. A shape check only (it is used in a redirect);
+// whether it belongs to the trip is decided inside createCost's query.
+function readBookingId(formData: FormData): string | null {
+  const value = readText(formData, "bookingId");
+  return COST_ID.test(value) ? value : null;
+}
+
 const listAddress = (tripId: string) => `/trips/${tripId}/costs`;
+const bookingsAddress = (tripId: string) => `/trips/${tripId}/bookings`;
+
+// Every cost write also refreshes the Bookings tab: its "Logged in Costs" line shows the
+// cost's amount and payer.
+function revalidateCosts(tripId: string) {
+  revalidatePath(listAddress(tripId));
+  revalidatePath(bookingsAddress(tripId));
+}
 const SAVE_FAILED = "Couldn't save the cost. Please try again.";
 const DELETE_FAILED = "Couldn't delete the cost. Please try again.";
 const RESTORE_FAILED = "Couldn't restore the cost. Please try again.";
@@ -95,6 +110,7 @@ async function reviewOrSave(
   formData: FormData,
   tripId: string,
   costId: string,
+  bookingId: string | null,
 ): Promise<CostFormState | "done" | "edited" | "gone"> {
   const values = readValues(formData);
   const token = readText(formData, "updatedAt");
@@ -134,7 +150,7 @@ async function reviewOrSave(
     if (newPath === "failed") return { errors: { form: UPLOAD_FAILED }, values, review: null, notice: null, updatedAt: token };
     let outcome: Awaited<ReturnType<typeof createCost>>;
     try {
-      outcome = await createCost(tripId, userId, costId, result.value, newPath ? { set: newPath } : "keep");
+      outcome = await createCost(tripId, userId, costId, result.value, newPath ? { set: newPath } : "keep", bookingId);
     } catch (problem) {
       if (newPath) await deleteImages([newPath]);
       throw problem;
@@ -202,7 +218,7 @@ export async function reviewOrSaveCostAction(
 
   let outcome: CostFormState | "done" | "edited" | "gone";
   try {
-    outcome = await reviewOrSave(user.id, formData, tripId, costId);
+    outcome = await reviewOrSave(user.id, formData, tripId, costId, readBookingId(formData));
   } catch {
     return {
       errors: { form: SAVE_FAILED },
@@ -215,12 +231,15 @@ export async function reviewOrSaveCostAction(
 
   if (outcome === "edited") {
     const address = `${listAddress(tripId)}/${costId}`;
-    revalidatePath(listAddress(tripId));
+    revalidateCosts(tripId);
     revalidatePath(address);
     redirect(address); // an edit returns to the cost's page
   }
   if (outcome === "done" || outcome === "gone") {
-    if (outcome === "done") revalidatePath(listAddress(tripId));
+    if (outcome === "done") revalidateCosts(tripId);
+    const bookingId = readBookingId(formData);
+    // A cost logged from a booking goes back to that booking; any other cost to the Costs tab.
+    if (outcome === "done" && bookingId) redirect(`${bookingsAddress(tripId)}#booking-${bookingId}`);
     redirect(listAddress(tripId)); // redirect works by throwing: keep it outside try/catch
   }
   return outcome;
@@ -256,7 +275,7 @@ export async function addCostPhotoAction(_prev: CostPhotoState, formData: FormDa
     return { error: PHOTO_FAILED };
   }
   if (saved.old) await deleteImages([saved.old]);
-  revalidatePath(listAddress(tripId));
+  revalidateCosts(tripId);
   revalidatePath(`${listAddress(tripId)}/${costId}`);
   return {};
 }
@@ -278,7 +297,7 @@ export async function deleteCostAction(
     return { error: DELETE_FAILED };
   }
 
-  revalidatePath(listAddress(tripId));
+  revalidateCosts(tripId);
   redirect(listAddress(tripId));
 }
 
@@ -301,6 +320,6 @@ export async function restoreCostAction(
     return { error: RESTORE_FAILED };
   }
 
-  revalidatePath(listAddress(tripId));
+  revalidateCosts(tripId);
   redirect(listAddress(tripId));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CaretDown, CaretUp, Check } from "@phosphor-icons/react/dist/ssr";
+import { AirplaneTilt, Bed, CaretDown, CaretUp, Check } from "@phosphor-icons/react/dist/ssr";
 import { reviewOrSaveCostAction } from "@/app/trips/[tripId]/costs/actions";
 import type { CostFormState, CostFormValues, CostPerson } from "@/lib/cost-form-state";
 import { COST_CATEGORIES } from "@/lib/cost-options";
@@ -46,6 +46,11 @@ type CostFormProps = {
   // The address of the saved receipt photo (the checked route), for the picker's preview on an
   // edit; null when there is none. Never a storage path.
   photoSrc?: string | null;
+  // Set when the form was opened from a booking (SQ-017): its id travels with Review and Save
+  // so the saved cost is linked to it. The database decides whether it belongs to the trip.
+  booking?: { id: string; kind: "flight" | "stay"; title: string } | null;
+  // The line under Amount saying where the pre-filled amount came from.
+  amountHelp?: string | null;
 };
 
 // Both the form and the review form carry this id. The photo picker stays mounted outside them
@@ -199,6 +204,7 @@ export function CostForm(props: CostFormProps) {
       <input type="hidden" name="costId" value={props.costId} />
       <input type="hidden" name="mode" value={props.mode} />
       <input type="hidden" name="updatedAt" value={state.updatedAt} />
+      {props.booking ? <input type="hidden" name="bookingId" value={props.booking.id} /> : null}
     </>
   );
 
@@ -253,6 +259,19 @@ export function CostForm(props: CostFormProps) {
       {hidden}
       <input type="hidden" name="step" value="review" />
 
+      {props.booking ? (
+        <p className="mb-5 flex items-center gap-2 rounded-field bg-blue-soft px-3 py-2.5 text-[13px] text-blue-text">
+          {props.booking.kind === "flight" ? (
+            <AirplaneTilt size={18} weight="bold" aria-hidden="true" className="shrink-0" />
+          ) : (
+            <Bed size={18} weight="bold" aria-hidden="true" className="shrink-0" />
+          )}
+          <span className="min-w-0 wrap-anywhere">
+            From the booking <b>{props.booking.title}</b>
+          </span>
+        </p>
+      ) : null}
+
       {state.notice ? (
         <p role="status" className="rounded-field bg-blue-soft px-4 py-3 text-[15px] font-bold text-blue-text">
           {state.notice}
@@ -275,7 +294,7 @@ export function CostForm(props: CostFormProps) {
         </Field>
 
         <div className="grid gap-3">
-          <Field id="amount" label="Amount" error={errors.amount}>
+          <Field id="amount" label="Amount" error={errors.amount} help={props.amountHelp ?? undefined}>
             <div className="flex items-center gap-2">
               <div className="relative shrink-0">
                 <select
@@ -308,7 +327,7 @@ export function CostForm(props: CostFormProps) {
                 placeholder={decimals ? "1,250.50" : "250,000"}
                 autoComplete="off"
                 aria-invalid={errors.amount ? true : undefined}
-                aria-describedby={describedBy("amount", errors.amount)}
+                aria-describedby={describedBy("amount", errors.amount, props.amountHelp ?? undefined)}
                 className={`${inputBoxClass} ${placeholder} min-w-0 flex-1`}
               />
             </div>

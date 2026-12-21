@@ -397,4 +397,21 @@ describe("CostForm, receipt photo", () => {
     expect(html).not.toContain("cost-photos/");
     expect(form()).not.toContain(">Remove<");
   });
+
+  it("sends the booking it was opened from with both Review and Save, and nothing without one", () => {
+    const booking = { id: "booking-1", kind: "flight" as const, title: "Cebu Pacific 5J 5291" };
+    const field = '<input type="hidden" name="bookingId" value="booking-1"/>';
+    const entry = form({ booking });
+    expect(entry).toContain('name="step" value="review"');
+    expect(entry).toContain(field);
+    expect(form()).not.toContain('name="bookingId"');
+
+    fake.serverState = { errors: {}, values: { ...emptyCostValues, paidBy: "a", sharedBy: ["a"] }, review, notice: null, updatedAt: "" };
+    try {
+      const saveForm = form({ booking }).match(/<form (?:(?!<\/form>).)*name="step" value="save"(?:(?!<\/form>).)*<\/form>/)?.[0];
+      expect(saveForm).toContain(field);
+    } finally {
+      fake.serverState = null;
+    }
+  });
 });

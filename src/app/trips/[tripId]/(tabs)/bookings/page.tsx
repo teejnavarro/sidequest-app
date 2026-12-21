@@ -6,6 +6,9 @@ import { AirplaneTilt, Plus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { listBookingsForMember } from "@/lib/bookings";
+import { listScheduleForMember } from "@/lib/schedule";
+import { tripEstimate } from "@/lib/trip-estimate";
+import { EstimateCard } from "@/components/estimate-card";
 import { BookingCard } from "@/components/booking-card";
 import { cardClass, primaryButton, screenClass, skeleton } from "@/components/ui";
 
@@ -19,7 +22,16 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
 
-  const bookings = await listBookingsForMember(tripId, user.id);
+  const [bookings, schedule] = await Promise.all([
+    listBookingsForMember(tripId, user.id),
+    listScheduleForMember(tripId, user.id),
+  ]);
+  const estimate = (
+    <EstimateCard
+      estimate={tripEstimate({ currency: trip.currency, schedule, bookings })}
+      currency={trip.currency}
+    />
+  );
   const addButton = (
     <Link href={`/trips/${tripId}/bookings/new`} className={`${primaryButton} w-full`}>
       <Plus size={20} weight="bold" aria-hidden="true" />
@@ -30,6 +42,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
   if (bookings.length === 0) {
     return (
       <main className={`${screenClass} flex-1`}>
+        {estimate}
         <section className={`${cardClass} justify-items-start gap-3 px-5 py-6`}>
           <span className="grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text">
             <AirplaneTilt size={22} weight="bold" aria-hidden="true" />
@@ -47,6 +60,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
 
   return (
     <main className={`${screenClass} flex-1`}>
+      {estimate}
       {bookings.map((view) => (
         <BookingCard key={view.id} view={view} tripId={tripId} />
       ))}
@@ -58,6 +72,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
 function BookingsLoading() {
   return (
     <div className={`${screenClass} flex-1`} aria-hidden="true">
+      <div className={`h-32 ${skeleton} rounded-card bg-chip`} />
       {[0, 1].map((n) => (
         <div key={n} className={`${cardClass} gap-3`}>
           <div className="flex items-center gap-3">

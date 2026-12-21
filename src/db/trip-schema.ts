@@ -242,9 +242,12 @@ export const cost = pgTable(
     photoPath: text("photo_path"),
     photoBy: text("photo_by").references(() => user.id),
     photoAt: timestamp("photo_at"),
+    // The booking this cost was logged from (SQ-017), or null. Deleting the booking keeps the cost.
+    bookingId: text("booking_id").references(() => booking.id, { onDelete: "set null" }),
   },
   (table) => [
     index("cost_tripId_idx").on(table.tripId),
+    index("cost_bookingId_idx").on(table.bookingId),
     check("cost_amount_positive", sql`${table.amount} > 0`),
     check(
       "cost_original_pair",

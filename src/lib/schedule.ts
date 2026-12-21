@@ -21,6 +21,9 @@ export type ScheduleListItem = {
   // The idea this item came from, or null for a new item.
   ideaId: string | null;
   fromIdea: boolean;
+  // The idea's price per person (whole units) and its currency; null for a new item or no price.
+  costPerPerson: number | null;
+  costCurrency: string | null;
   notes: string | null;
   day: string; // "YYYY-MM-DD"
   slot: string;
@@ -36,6 +39,8 @@ const itemColumns = {
   ideaId: scheduleItem.ideaId,
   ideaName: idea.name,
   ideaType: idea.type,
+  costPerPerson: idea.costPerPerson,
+  costCurrency: idea.costCurrency,
   ownName: scheduleItem.name,
   notes: scheduleItem.notes,
   day: scheduleItem.day,
@@ -51,6 +56,8 @@ type ItemRow = {
   ideaId: string | null;
   ideaName: string | null;
   ideaType: string | null;
+  costPerPerson: number | null;
+  costCurrency: string | null;
   ownName: string | null;
   notes: string | null;
   day: string;
@@ -68,6 +75,8 @@ function toItem(row: ItemRow): ScheduleListItem {
     ideaType: row.ideaType,
     ideaId: row.ideaId,
     fromIdea: row.ideaId !== null,
+    costPerPerson: row.costPerPerson,
+    costCurrency: row.costCurrency,
     notes: row.notes,
     day: row.day,
     slot: row.slot,

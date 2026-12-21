@@ -41,6 +41,7 @@ const initial: CostFormState = { errors: {}, values: emptyCostValues, review: nu
 const LIST = "redirect:/trips/trip-1/costs";
 const BREAKDOWN = `${LIST}/7d0c2c0e-6f1a-4d1e-9a58-3f6c9b1a2d44`;
 const COST_ID = "7d0c2c0e-6f1a-4d1e-9a58-3f6c9b1a2d44";
+const BOOKING_ID = "2b8f4a1c-93d7-4e02-8c65-d1a7e0f35b96";
 const OPENED = "2027-03-12T10:00:00.123Z";
 
 // Spot a belongs to the signed-in person u1; b is another member; g is a guest.
@@ -198,6 +199,7 @@ describe("reviewOrSaveCostAction, new cost", () => {
       COST_ID,
       expect.objectContaining({ amount: 200000, money: { kind: "rate", currency: "VND", original: 870000, rate: "435" } }),
       "keep",
+      null,
     );
     const card = await send({ fx: "charged", charged: "bad" });
     expect(card.errors.charged).toBe("Enter an amount, like 1,250.50.");
@@ -241,8 +243,22 @@ describe("reviewOrSaveCostAction, new cost", () => {
       ],
       ownParts: null,
       money: { kind: "trip" },
-    }, "keep");
+    }, "keep", null);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
+  });
+
+  it("saves a cost opened from a booking with that booking, and goes back to it", async () => {
+    await expect(reviewOrSaveCostAction(initial, form({ step: "save", bookingId: BOOKING_ID }))).rejects.toThrow(
+      `redirect:/trips/trip-1/bookings#booking-${BOOKING_ID}`,
+    );
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep", BOOKING_ID);
+  });
+
+  it("saves with no booking, and goes to the Costs tab, when the booking id is garbled", async () => {
+    const garbled = form({ step: "save", bookingId: `${BOOKING_ID}/../../other` });
+    await expect(reviewOrSaveCostAction(initial, garbled)).rejects.toThrow(/^redirect:\/trips\/trip-1\/costs$/);
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep", null);
   });
 
   it("recomputes the shares on save instead of trusting the review, and refuses a stranger's spot", async () => {
@@ -250,7 +266,7 @@ describe("reviewOrSaveCostAction, new cost", () => {
     expect(state.errors.sharedBy).toBe("Pick who shares it.");
     expect(mocks.createCost).not.toHaveBeenCalled();
     await expect(reviewOrSaveCostAction(initial, form({ step: "save", amount: "250" }, ["b"]))).rejects.toThrow(LIST);
-    expect(mocks.createCost).toHaveBeenLastCalledWith("trip-1", "u1", COST_ID, expect.objectContaining({ amount: 25000, shares: [{ spotId: "b", amount: 25000, originalAmount: null }] }), "keep");
+    expect(mocks.createCost).toHaveBeenLastCalledWith("trip-1", "u1", COST_ID, expect.objectContaining({ amount: 25000, shares: [{ spotId: "b", amount: 25000, originalAmount: null }] }), "keep", null);
   });
 
   it("uses the trip's currency, so a zero-decimal trip takes whole amounts only", async () => {
@@ -351,6 +367,7 @@ describe("reviewOrSaveCostAction, edit", () => {
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/trips/trip-1/costs/${COST_ID}`);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("returns to the cost's page after saving an edit, not the list", async () => {
@@ -442,6 +459,7 @@ describe("deleteCostAction", () => {
     await expect(deleteCostAction({}, form({ userId: "u2" }))).rejects.toThrow(LIST);
     expect(mocks.deleteCost).toHaveBeenCalledWith("trip-1", COST_ID, "u1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("ends in the same place when nothing was deleted", async () => {
@@ -478,6 +496,7 @@ describe("restoreCostAction", () => {
     await expect(restoreCostAction({}, form({ userId: "u2" }))).rejects.toThrow(LIST);
     expect(mocks.restoreCost).toHaveBeenCalledWith("trip-1", COST_ID, "u1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("ends in the same place when nothing was restored", async () => {
@@ -530,7 +549,7 @@ describe("receipt photo on Log a cost and Edit cost", () => {
   it("uploads at Save and saves a new cost with the new file", async () => {
     await expect(reviewOrSaveCostAction(initial, newForm({ step: "save", photoAction: "replace", photo: jpeg() }))).rejects.toThrow(LIST);
     expect(mocks.putImage).toHaveBeenCalledWith("cost-photos", expect.any(Uint8Array));
-    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), { set: "cost-photos/new.jpg" });
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), { set: "cost-photos/new.jpg" }, null);
     expect(mocks.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -538,7 +557,7 @@ describe("receipt photo on Log a cost and Edit cost", () => {
     await expect(
       reviewOrSaveCostAction(initial, newForm({ step: "save", photoPath: "cost-photos/evil.jpg", photoAction: "keep" })),
     ).rejects.toThrow(LIST);
-    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep");
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep", null);
   });
 
   it("deletes the new file when a new cost is a repeat, is refused, or fails", async () => {
@@ -624,6 +643,7 @@ describe("addCostPhotoAction (the Cost page box)", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
     expect(mocks.revalidatePath).toHaveBeenCalledWith(`/trips/trip-1/costs/${COST_ID}`);
     expect(mocks.deleteImages).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("deletes the file it replaced", async () => {

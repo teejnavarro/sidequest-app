@@ -79,6 +79,7 @@ describe("bookings privacy layer on the dev database", () => {
   let dbModule: typeof import("./db");
   let trips: typeof import("./trips");
   let bookings: typeof import("./bookings");
+  let costs: typeof import("./costs");
   let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
   let orm: typeof import("drizzle-orm");
   let tripA: string; // owned by OWNER; MEMBER is a member, LEAVER joined and left
@@ -87,7 +88,8 @@ describe("bookings privacy layer on the dev database", () => {
   async function cleanUp() {
     const { db } = dbModule;
     const { like, or } = orm;
-    // Bookings first: they point at test users without a cascade.
+    // Costs, then bookings: they point at test users without a cascade.
+    await db.delete(schema.cost).where(like(schema.cost.createdBy, `${ID_PREFIX}%`));
     await db
       .delete(schema.booking)
       .where(or(like(schema.booking.createdBy, `${ID_PREFIX}%`), like(schema.booking.updatedBy, `${ID_PREFIX}%`)));
@@ -102,6 +104,7 @@ describe("bookings privacy layer on the dev database", () => {
     dbModule = await import("./db");
     trips = await import("./trips");
     bookings = await import("./bookings");
+    costs = await import("./costs");
     schema = {
       ...(await import("@/db/trip-schema")),
       ...(await import("@/db/auth-schema")),
@@ -130,6 +133,7 @@ describe("bookings privacy layer on the dev database", () => {
     await cleanUp();
     const { like, or } = orm;
     const { db } = dbModule;
+    expect(await db.select().from(schema.cost).where(like(schema.cost.createdBy, `${ID_PREFIX}%`))).toEqual([]);
     expect(
       await db
         .select()
@@ -236,5 +240,78 @@ describe("bookings privacy layer on the dev database", () => {
     expect(await rowsOf(doomed)).toEqual([]);
     // Another group's bookings are untouched.
     await expect(bookings.getBookingForMember(tripB, kept, OWNER_TWO)).resolves.not.toBeNull();
+  });
+
+  describe("logged as a paid cost", () => {
+    let payerSpot: string; // OWNER's spot in trip A
+
+    beforeAll(async () => {
+      payerSpot = (await trips.listTripMembers(tripA, OWNER)).find((person) => person.id === OWNER)!.spotId;
+    });
+
+    // MEMBER logs a cost that OWNER paid, from the given booking.
+    async function logFrom(bookingId: string) {
+      const id = `${ID_PREFIX}cost-${crypto.randomUUID()}`;
+      const saved = await costs.createCost(
+        tripA,
+        MEMBER,
+        id,
+        {
+          description: "Cottage stay",
+          amount: 520000,
+          paidBy: payerSpot,
+          category: "lodging",
+          spentOn: "2027-03-12",
+          shares: [{ spotId: payerSpot, amount: 520000, originalAmount: null }],
+          money: { kind: "trip" },
+        },
+        "keep",
+        bookingId,
+      );
+      expect(saved).toBe("ok");
+      return id;
+    }
+
+    const costRow = async (id: string) =>
+      (await dbModule.db.select().from(schema.cost).where(orm.eq(schema.cost.id, id)))[0];
+    const loggedInList = async (bookingId: string, viewer: string) =>
+      (await bookings.listBookingsForMember(tripA, viewer)).find((view) => view.id === bookingId)?.logged;
+
+    it("shows members the cost it was logged as, un-logs it in the trash and logs it again on restore", async () => {
+      const bookingId = (await bookings.createBooking(tripA, OWNER, stay))!;
+      const notLogged = (await bookings.createBooking(tripA, OWNER, flight))!;
+      expect(await loggedInList(bookingId, OWNER)).toBeNull();
+
+      const costId = await logFrom(bookingId);
+      const logged = { costId, amount: 520000, currency: "PHP" };
+      expect(await loggedInList(bookingId, OWNER)).toEqual({ ...logged, paidBy: { firstName: "Maya", isYou: true } });
+      expect(await loggedInList(bookingId, MEMBER)).toEqual({ ...logged, paidBy: { firstName: "Maya", isYou: false } });
+      expect((await bookings.getBookingForMember(tripA, bookingId, MEMBER))?.logged).toMatchObject(logged);
+      expect(await loggedInList(notLogged, OWNER)).toBeNull();
+
+      await expect(costs.deleteCost(tripA, costId, OWNER)).resolves.toBe(true);
+      expect(await loggedInList(bookingId, OWNER)).toBeNull();
+      await expect(costs.restoreCost(tripA, costId, OWNER)).resolves.toBe(true);
+      expect(await loggedInList(bookingId, OWNER)).toMatchObject(logged);
+
+      await expect(bookings.listBookingsForMember(tripA, STRANGER)).resolves.toEqual([]);
+      await expect(bookings.getBookingForMember(tripA, bookingId, STRANGER)).resolves.toBeNull();
+    });
+
+    it("keeps the cost, without its link, when the booking is deleted", async () => {
+      const bookingId = (await bookings.createBooking(tripA, OWNER, stay))!;
+      const costId = await logFrom(bookingId);
+      expect((await costRow(costId)).bookingId).toBe(bookingId);
+
+      await expect(bookings.deleteBooking(tripA, bookingId, OWNER)).resolves.toBe(true);
+      expect(await costRow(costId)).toMatchObject({ amount: 520000, deletedAt: null, bookingId: null });
+    });
+
+    it("saves the cost with no link when the booking belongs to another trip", async () => {
+      const inB = (await bookings.createBooking(tripB, OWNER_TWO, stay))!;
+      const costId = await logFrom(inB);
+      expect(await costRow(costId)).toMatchObject({ tripId: tripA, bookingId: null });
+      expect((await bookings.getBookingForMember(tripB, inB, OWNER_TWO))?.logged).toBeNull();
+    });
   });
 });

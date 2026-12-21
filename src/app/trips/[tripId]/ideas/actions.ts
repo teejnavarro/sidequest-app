@@ -90,6 +90,7 @@ export async function updateIdeaAction(
   }
 
   revalidatePath(listAddress(tripId));
+  revalidatePath(`/trips/${tripId}/bookings`); // the estimate adds up idea prices
   redirect(listAddress(tripId));
 }
 
@@ -113,6 +114,7 @@ export async function deleteIdeaAction(
   }
 
   revalidatePath(listAddress(tripId));
+  revalidatePath(`/trips/${tripId}/bookings`); // the estimate adds up idea prices
   redirect(listAddress(tripId));
 }
 

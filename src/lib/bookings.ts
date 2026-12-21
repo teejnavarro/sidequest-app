@@ -1,12 +1,12 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
-import { booking, trip } from "@/db/trip-schema";
+import { booking, cost, trip, tripMember } from "@/db/trip-schema";
 import { airportByCode } from "@/lib/airports";
 import { sortBookings } from "@/lib/booking-schedule";
 import type { BookingInput, FlightEndInput } from "@/lib/booking-input";
-import type { BookingView, FlightEnd } from "@/lib/booking-view";
+import type { BookingView, FlightEnd, LoggedCost } from "@/lib/booking-view";
 import { firstNameOf } from "@/lib/display-name";
 import { isMemberOf } from "@/lib/ideas";
 import { timeZonePlace } from "@/lib/trip-options";
@@ -16,7 +16,8 @@ import { wallClockToInstant } from "@/lib/zoned-time";
 // function checks that the person is a member of the trip inside the same database query, so
 // a stranger can never get a row or change one. Any member may add, edit or delete. Nothing
 // here ever returns an email address. Pages and actions must not query the booking table
-// any other way.
+// any other way. The one exception to "only the booking table": loggedCosts below reads
+// `cost` and `trip_member` to show which bookings were logged as a paid cost.
 
 export type { BookingView } from "@/lib/booking-view";
 
@@ -84,7 +85,7 @@ function flightEnd(
 
 const DAY_MS = 86_400_000;
 
-function toView(row: Row): BookingView {
+function toView(row: Row, logged: LoggedCost | null): BookingView {
   const shared = {
     id: row.id,
     reference: row.reference,
@@ -93,6 +94,7 @@ function toView(row: Row): BookingView {
     priceCurrency: row.priceCurrency,
     updatedBy: firstNameOf(row.updatedByName),
     createdAt: row.createdAt,
+    logged,
   };
   if (row.kind === "stay") {
     const nights = Math.round((Date.parse(row.endDay) - Date.parse(row.startDay)) / DAY_MS);
@@ -123,19 +125,63 @@ function toView(row: Row): BookingView {
   };
 }
 
+// The live costs of the trip that were logged from a booking, by booking id. When one booking
+// has several, the newest wins. Member-gated like every read here; a stranger gets nothing.
+async function loggedCosts(tripId: string, userId: string): Promise<Map<string, LoggedCost>> {
+  const rows = await db
+    .select({
+      bookingId: cost.bookingId,
+      costId: cost.id,
+      amount: cost.amount,
+      currency: cost.currency,
+      guestName: tripMember.guestName,
+      payerUserId: tripMember.userId,
+      userName: user.name,
+    })
+    .from(cost)
+    .innerJoin(tripMember, eq(tripMember.id, cost.paidBy))
+    .leftJoin(user, eq(user.id, tripMember.userId))
+    .where(
+      and(
+        eq(cost.tripId, tripId),
+        isNull(cost.deletedAt),
+        isNotNull(cost.bookingId),
+        isMemberOf(tripId, userId),
+      ),
+    )
+    .orderBy(desc(cost.createdAt), desc(cost.id));
+  const map = new Map<string, LoggedCost>();
+  for (const r of rows) {
+    if (r.bookingId === null || map.has(r.bookingId)) continue;
+    map.set(r.bookingId, {
+      costId: r.costId,
+      amount: r.amount,
+      currency: r.currency,
+      paidBy: {
+        firstName: firstNameOf(r.userName ?? r.guestName ?? ""),
+        isYou: r.payerUserId === userId,
+      },
+    });
+  }
+  return map;
+}
+
 // Every booking on the trip, earliest first. A person who is not in the trip gets an
 // empty list.
 export async function listBookingsForMember(
   tripId: string,
   userId: string,
 ): Promise<BookingView[]> {
-  const rows = await db
-    .select({ ...columns, tripZone: trip.timeZone })
-    .from(booking)
-    .innerJoin(user, eq(user.id, booking.updatedBy))
-    .innerJoin(trip, eq(trip.id, booking.tripId))
-    .where(and(eq(booking.tripId, tripId), isMemberOf(tripId, userId)));
-  return sortBookings(rows.map(toView), rows[0]?.tripZone ?? "UTC");
+  const [rows, logged] = await Promise.all([
+    db
+      .select({ ...columns, tripZone: trip.timeZone })
+      .from(booking)
+      .innerJoin(user, eq(user.id, booking.updatedBy))
+      .innerJoin(trip, eq(trip.id, booking.tripId))
+      .where(and(eq(booking.tripId, tripId), isMemberOf(tripId, userId))),
+    loggedCosts(tripId, userId),
+  ]);
+  return sortBookings(rows.map((r) => toView(r, logged.get(r.id) ?? null)), rows[0]?.tripZone ?? "UTC");
 }
 
 // One booking, or null when it does not exist, belongs to another trip, or the person is not
@@ -145,15 +191,18 @@ export async function getBookingForMember(
   bookingId: string,
   userId: string,
 ): Promise<BookingView | null> {
-  const rows = await db
-    .select(columns)
-    .from(booking)
-    .innerJoin(user, eq(user.id, booking.updatedBy))
-    .where(
-      and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
-    )
-    .limit(1);
-  return rows[0] ? toView(rows[0]) : null;
+  const [rows, logged] = await Promise.all([
+    db
+      .select(columns)
+      .from(booking)
+      .innerJoin(user, eq(user.id, booking.updatedBy))
+      .where(
+        and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
+      )
+      .limit(1),
+    loggedCosts(tripId, userId),
+  ]);
+  return rows[0] ? toView(rows[0], logged.get(rows[0].id) ?? null) : null;
 }
 
 // The columns a kind of booking fills; the other kind's stay null (the table's checks agree).
