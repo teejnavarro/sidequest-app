@@ -929,3 +929,49 @@ split cannot drift back.
 - Sign in on staging, tap around the home page, My trips, a trip and Profile.
 - Sign out, then open My trips: you should land on the sign-in page.
 - Sign back in and check your trips are still there.
+
+## Chapter 19: A plan and a receipt: the estimate and logging a booking
+
+### The problem
+
+The Bookings tab knew what the flights and the stay would cost, and the Costs tab knew what people
+had actually paid, but the two never met. Nobody could see "what will this trip cost each of us?" in
+one place, and paying for a flight meant typing it all again as a cost.
+
+### The estimate: a shopping list, not a receipt
+
+The estimate card adds up prices per person from the bookings and from the ideas on the schedule. Think
+of a shopping list with prices pencilled in next to the items. It is the plan. The Costs tab is the
+receipt: what was really paid. The card says so, in one line.
+
+We work the total out every time you open the tab, and never store it. A stored total is a second copy
+of the truth, and the moment someone edits an idea's price, or drops it from the schedule, the copy is
+wrong until something remembers to fix it. Adding up a handful of numbers is cheap, so the page just
+does the sum fresh and can never show an old answer. We only have to tell the tab to look again when
+an idea, the schedule or a cost changes.
+
+### Logging a booking: the receipt points at the list
+
+"Log this as a paid cost" opens the cost form already filled in: the booking's name as the description,
+the price times everyone on the trip as the amount, and the right category. Saving stores a link on the
+cost (`booking_id`) that says "I came from that booking".
+
+The link goes on the cost, not on the booking, on purpose. A booking counts as "logged" while a live
+cost points at it. Now trash that cost: it is no longer live, so the booking is quietly "not logged"
+again and the button comes back. Restore the cost and the booking is logged again. Nothing had to be
+updated by hand. Had the booking stored a "logged" flag, trashing and restoring would each need extra
+code to keep the flag honest, and one forgotten case would leave the card lying.
+
+### Why the database checks the booking belongs to the trip
+
+The form sends the booking's id back with the save. A form can be edited by anyone with developer tools,
+so the id could point at a booking from somebody else's trip. Checking it in the form's code is not
+enough, because code can be skipped or forgotten in another place. So the save itself asks the database:
+"use this booking only if it is in this trip", and stores nothing otherwise. The rule lives where the
+data is written, so no path around it exists.
+
+### Your action items
+
+- Open a trip's Bookings tab: the blue card shows the per-person estimate and matches your own sum.
+- Log a priced flight, save, and see "Logged in Costs" on it.
+- Trash that cost and see the button return; restore it and see it logged again.
