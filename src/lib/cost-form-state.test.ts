@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { FlightView, StayView } from "./booking-view";
 import type { CostDetails } from "./costs";
-import { buildCostReview, defaultCostValues, isEvenSplit, photoActionOf, valuesFromCost } from "./cost-form-state";
+import { buildCostReview, costValuesFromBooking, defaultCostValues, isEvenSplit, photoActionOf, valuesFromCost } from "./cost-form-state";
 import { validateCostInput } from "./cost-input";
 
 const people = [
@@ -411,5 +412,68 @@ describe("costs in another currency", () => {
     ]);
     const back = buildCostReview({ currency: "PHP", input: checked(), people, before: savedFrom() });
     expect(back.changes.map((c) => c.field)).toEqual(["amount", "main", "rate"]);
+  });
+});
+
+describe("costValuesFromBooking", () => {
+  const shared = {
+    id: "booking-1",
+    reference: null,
+    notes: null,
+    pricePerPerson: 3500,
+    priceCurrency: "PHP",
+    updatedBy: "Maya",
+    createdAt: new Date("2027-01-01T00:00:00Z"),
+    logged: null,
+  };
+  const end = { place: "Manila", zone: "Asia/Manila", day: "2027-05-08" };
+  const flight: FlightView = {
+    ...shared,
+    kind: "flight",
+    airline: "Cebu Pacific",
+    flightNumber: "5J 5291",
+    from: { ...end, code: "MNL", label: "MNL", time: "08:15" },
+    to: { ...end, code: "IAO", label: "IAO", time: "10:00" },
+    durationMinutes: 105,
+  };
+  const stay: StayView = {
+    ...shared,
+    kind: "stay",
+    name: "Lagoon View Cottages",
+    address: null,
+    checkIn: { day: "2027-05-08", time: null },
+    checkOut: { day: "2027-05-11", time: null },
+    nights: 3,
+  };
+
+  it("fills a flight's name, Transport and the price for everyone, saying where the amount came from", () => {
+    expect(costValuesFromBooking(flight, { currency: "PHP", peopleCount: 4 })).toEqual({
+      description: "Flight MNL → IAO, Cebu Pacific 5J 5291",
+      amount: "14000.00",
+      category: "transport",
+      help: "₱3,500 each × 4 people, from the booking. Change it to what was really paid.",
+    });
+  });
+
+  it("fills a stay's name and Lodging, in whole amounts for a currency without decimals", () => {
+    const inDong = { ...stay, pricePerPerson: 250000, priceCurrency: "VND" };
+    expect(costValuesFromBooking(inDong, { currency: "VND", peopleCount: 1 })).toEqual({
+      description: "Lagoon View Cottages",
+      amount: "250000",
+      category: "lodging",
+      help: "₫250,000 each × 1 person, from the booking. Change it to what was really paid.",
+    });
+  });
+
+  it.each([
+    ["has no price", { pricePerPerson: null, priceCurrency: null }],
+    ["is priced in another currency", { pricePerPerson: 80, priceCurrency: "USD" }],
+  ])("leaves the amount empty, with no help line, when the booking %s", (_label, price) => {
+    expect(costValuesFromBooking({ ...stay, ...price }, { currency: "PHP", peopleCount: 4 })).toEqual({
+      description: "Lagoon View Cottages",
+      amount: "",
+      category: "lodging",
+      help: null,
+    });
   });
 });

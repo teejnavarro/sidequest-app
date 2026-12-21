@@ -53,4 +53,25 @@ describe("Bookings tab", () => {
     expect(html).toContain("No bookings yet");
     expect(html).toContain('href="/trips/trip-1/bookings/new"');
   });
+
+  it("shows the estimate per person, labelled as the plan and not what was paid", async () => {
+    mocks.listScheduleForMember.mockResolvedValue([
+      { ideaId: "i1", costPerPerson: 1500, costCurrency: "PHP" },
+      { ideaId: "i2", costPerPerson: 700, costCurrency: "PHP" },
+      { ideaId: "i3", costPerPerson: null, costCurrency: null },
+    ]);
+    const text = (await render()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(mocks.listScheduleForMember).toHaveBeenCalledWith("trip-1", "u1");
+    expect(text).toContain("Estimated trip cost ~₱2,200 per person");
+    expect(text).toContain("₱2,200 from 2 schedule items");
+    expect(text).toContain("This is the plan. Costs shows what was actually paid.");
+    expect(text).toContain("1 thing on the plan has no price yet.");
+  });
+
+  it("shows no estimate when nothing on the plan has a price", async () => {
+    mocks.listScheduleForMember.mockResolvedValue([{ ideaId: "i1", costPerPerson: null, costCurrency: null }]);
+    const html = await render();
+    expect(html).toContain("No bookings yet");
+    expect(html).not.toContain("Estimated trip cost");
+  });
 });

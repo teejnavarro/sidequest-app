@@ -198,6 +198,7 @@ describe("reviewOrSaveCostAction, new cost", () => {
       COST_ID,
       expect.objectContaining({ amount: 200000, money: { kind: "rate", currency: "VND", original: 870000, rate: "435" } }),
       "keep",
+      null,
     );
     const card = await send({ fx: "charged", charged: "bad" });
     expect(card.errors.charged).toBe("Enter an amount, like 1,250.50.");
@@ -241,7 +242,7 @@ describe("reviewOrSaveCostAction, new cost", () => {
       ],
       ownParts: null,
       money: { kind: "trip" },
-    }, "keep");
+    }, "keep", null);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/costs");
   });
 
@@ -250,7 +251,7 @@ describe("reviewOrSaveCostAction, new cost", () => {
     expect(state.errors.sharedBy).toBe("Pick who shares it.");
     expect(mocks.createCost).not.toHaveBeenCalled();
     await expect(reviewOrSaveCostAction(initial, form({ step: "save", amount: "250" }, ["b"]))).rejects.toThrow(LIST);
-    expect(mocks.createCost).toHaveBeenLastCalledWith("trip-1", "u1", COST_ID, expect.objectContaining({ amount: 25000, shares: [{ spotId: "b", amount: 25000, originalAmount: null }] }), "keep");
+    expect(mocks.createCost).toHaveBeenLastCalledWith("trip-1", "u1", COST_ID, expect.objectContaining({ amount: 25000, shares: [{ spotId: "b", amount: 25000, originalAmount: null }] }), "keep", null);
   });
 
   it("uses the trip's currency, so a zero-decimal trip takes whole amounts only", async () => {
@@ -530,7 +531,7 @@ describe("receipt photo on Log a cost and Edit cost", () => {
   it("uploads at Save and saves a new cost with the new file", async () => {
     await expect(reviewOrSaveCostAction(initial, newForm({ step: "save", photoAction: "replace", photo: jpeg() }))).rejects.toThrow(LIST);
     expect(mocks.putImage).toHaveBeenCalledWith("cost-photos", expect.any(Uint8Array));
-    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), { set: "cost-photos/new.jpg" });
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), { set: "cost-photos/new.jpg" }, null);
     expect(mocks.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -538,7 +539,7 @@ describe("receipt photo on Log a cost and Edit cost", () => {
     await expect(
       reviewOrSaveCostAction(initial, newForm({ step: "save", photoPath: "cost-photos/evil.jpg", photoAction: "keep" })),
     ).rejects.toThrow(LIST);
-    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep");
+    expect(mocks.createCost).toHaveBeenCalledWith("trip-1", "u1", COST_ID, expect.anything(), "keep", null);
   });
 
   it("deletes the new file when a new cost is a repeat, is refused, or fails", async () => {
