@@ -43,10 +43,12 @@ const scheduleAddress = (tripId: string) => `/trips/${tripId}/schedule`;
 const dayAddress = (tripId: string, day: string) => `${scheduleAddress(tripId)}#day-${day}`;
 const SAVE_FAILED = "Couldn't save the schedule. Please try again.";
 
-// The Schedule and Ideas tabs both change when something is added, moved or removed.
+// The Schedule and Ideas tabs both change when something is added, moved or removed, and the
+// Bookings tab's estimate counts what is scheduled.
 function refresh(tripId: string) {
   revalidatePath(scheduleAddress(tripId));
   revalidatePath(`/trips/${tripId}/ideas`);
+  revalidatePath(`/trips/${tripId}/bookings`);
 }
 
 export async function addToScheduleAction(
