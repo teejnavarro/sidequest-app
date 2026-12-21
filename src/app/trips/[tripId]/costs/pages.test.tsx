@@ -21,6 +21,7 @@ vi.mock("@/lib/trips", () => ({
   getTripForMember: mocks.getTripForMember,
   listCostPeople: mocks.listCostPeople,
 }));
+vi.mock("@/lib/bookings", () => ({ getBookingForMember: vi.fn() }));
 vi.mock("@/lib/costs", () => ({
   getCostForMember: mocks.getCostForMember,
   getNewCostDefaults: mocks.getNewCostDefaults,
@@ -30,12 +31,16 @@ vi.mock("@/components/cost-form", () => ({
   CostForm: (props: Record<string, unknown>) => <pre data-form>{JSON.stringify(props)}</pre>,
 }));
 
-type Props = { params: Promise<{ tripId: string; costId?: string }> };
+type Props = {
+  params: Promise<{ tripId: string; costId?: string }>;
+  searchParams: Promise<Record<string, string | string[]>>;
+};
 
 // Each page keeps its work in a component inside Suspense, so run that component directly.
 async function run(page: (props: never) => unknown, costId?: string) {
   const element = (page as (props: Props) => ReactElement<{ children: ReactElement<Props> }>)({
     params: Promise.resolve({ tripId: "trip-1", costId }),
+    searchParams: Promise.resolve({}),
   });
   const content = element.props.children;
   const render = content.type as (props: Props) => Promise<ReactElement>;
