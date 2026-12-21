@@ -157,6 +157,7 @@ describe("updateIdeaAction", () => {
     await expect(updateIdeaAction(initial, form())).rejects.toThrow(LIST);
     expect(mocks.updateIdea).toHaveBeenCalledWith("trip-1", "idea-1", "u1", savedGood);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/ideas");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("ignores extra fields such as createdBy", async () => {
@@ -199,6 +200,7 @@ describe("deleteIdeaAction", () => {
     await expect(deleteIdeaAction(none, form())).rejects.toThrow(LIST);
     expect(mocks.deleteIdea).toHaveBeenCalledWith("trip-1", "idea-1", "u1");
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/ideas");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/bookings");
   });
 
   it("ignores extra fields such as userId", async () => {

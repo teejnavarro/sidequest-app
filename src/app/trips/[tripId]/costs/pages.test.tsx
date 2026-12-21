@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   listCostPeople: vi.fn(),
   getCostForMember: vi.fn(),
   getNewCostDefaults: vi.fn(),
+  getBookingForMember: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("not-found");
   }),
@@ -21,7 +22,7 @@ vi.mock("@/lib/trips", () => ({
   getTripForMember: mocks.getTripForMember,
   listCostPeople: mocks.listCostPeople,
 }));
-vi.mock("@/lib/bookings", () => ({ getBookingForMember: vi.fn() }));
+vi.mock("@/lib/bookings", () => ({ getBookingForMember: mocks.getBookingForMember }));
 vi.mock("@/lib/costs", () => ({
   getCostForMember: mocks.getCostForMember,
   getNewCostDefaults: mocks.getNewCostDefaults,
@@ -37,10 +38,10 @@ type Props = {
 };
 
 // Each page keeps its work in a component inside Suspense, so run that component directly.
-async function run(page: (props: never) => unknown, costId?: string) {
+async function run(page: (props: never) => unknown, costId?: string, search: Record<string, string> = {}) {
   const element = (page as (props: Props) => ReactElement<{ children: ReactElement<Props> }>)({
     params: Promise.resolve({ tripId: "trip-1", costId }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(search),
   });
   const content = element.props.children;
   const render = content.type as (props: Props) => Promise<ReactElement>;
@@ -98,6 +99,7 @@ beforeEach(() => {
   mocks.listCostPeople.mockResolvedValue(members);
   mocks.getCostForMember.mockResolvedValue(cost);
   mocks.getNewCostDefaults.mockResolvedValue({ currency: "PHP", rate: "" });
+  mocks.getBookingForMember.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -155,6 +157,41 @@ describe("Log a cost page", () => {
     const one = formProps(await run(LogCostPage)).costId;
     const two = formProps(await run(LogCostPage)).costId;
     expect(one).not.toBe(two);
+  });
+
+  it("opens filled in from the booking it was opened from, with a way back to Bookings", async () => {
+    mocks.getBookingForMember.mockResolvedValue({
+      id: "booking-1",
+      kind: "stay",
+      name: "Lagoon View Cottages",
+      pricePerPerson: 1300,
+      priceCurrency: "PHP",
+    });
+    const html = await run(LogCostPage, undefined, { booking: "booking-1" });
+    expect(mocks.getBookingForMember).toHaveBeenCalledWith("trip-1", "booking-1", "u1");
+    expect(formProps(html)).toMatchObject({
+      booking: { id: "booking-1", kind: "stay", title: "Lagoon View Cottages" },
+      amountHelp: "₱1,300 each × 3 people, from the booking. Change it to what was really paid.",
+      values: {
+        description: "Lagoon View Cottages",
+        amount: "3900.00",
+        category: "lodging",
+        paidBy: "a",
+        sharedBy: ["a", "b", "g"],
+        spentOn: "2027-05-10",
+      },
+    });
+    expect(html).toContain('href="/trips/trip-1/bookings"');
+  });
+
+  it("opens the usual empty form when the booking is not one this person can see", async () => {
+    const html = await run(LogCostPage, undefined, { booking: "someone-elses" });
+    expect(formProps(html)).toMatchObject({
+      booking: null,
+      amountHelp: null,
+      values: { description: "", amount: "", category: "" },
+    });
+    expect(html).toContain('href="/trips/trip-1/costs"');
   });
 });
 
