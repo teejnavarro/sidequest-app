@@ -12,6 +12,7 @@ const shared = {
   priceCurrency: null,
   updatedBy: "Maya",
   createdAt: new Date("2027-01-01T00:00:00Z"),
+  logged: null,
 };
 
 const end = (code: string, place: string, zone: string, day: string, time: string): FlightEnd => ({

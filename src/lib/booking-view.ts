@@ -10,6 +10,14 @@ export type FlightEnd = {
   time: string; // "HH:MM", as typed
 };
 
+// The cost a booking was logged as (SQ-017), while a live cost points at it.
+export type LoggedCost = {
+  costId: string;
+  amount: number; // minor units of currency
+  currency: string;
+  paidBy: { firstName: string; isYou: boolean };
+};
+
 type Shared = {
   id: string;
   reference: string | null;
@@ -18,6 +26,7 @@ type Shared = {
   priceCurrency: string | null;
   updatedBy: string; // first name only
   createdAt: Date;
+  logged: LoggedCost | null;
 };
 
 export type FlightView = Shared & {

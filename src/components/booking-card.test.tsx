@@ -17,6 +17,7 @@ const manilaToSaigon: FlightView = {
   priceCurrency: null,
   updatedBy: "Maya",
   createdAt: new Date("2027-01-01T00:00:00Z"),
+  logged: null,
 };
 
 describe("BookingCard (P6)", () => {
