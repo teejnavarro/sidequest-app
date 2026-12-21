@@ -63,7 +63,10 @@ async function LogCostContent({
       />
       <main className={screenClass}>
         <div className={`${cardClass} gap-4`}>
+          {/* Next keeps this page's form between visits and ignores ?booking=, so the key starts a fresh form for
+              another booking or changed values. Never key on costId: it is new on every render and would wipe a review. */}
           <CostForm
+            key={fromBooking && filled ? `${fromBooking.id}|${filled.description}|${filled.amount}` : "new"}
             mode="new"
             tripId={trip.id}
             costId={crypto.randomUUID()}
