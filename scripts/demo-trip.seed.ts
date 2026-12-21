@@ -267,6 +267,7 @@ describe("demo trip", () => {
       category: string;
       pesos: number;
       day: string;
+      bookingId?: string | null; // the booking this cost was logged from
       shares?: Record<string, number>; // spot id -> centavos, for an uneven split
       among?: string[];
     }) {
@@ -282,7 +283,7 @@ describe("demo trip", () => {
         spentOn: args.day,
         shares: base.map((share) => ({ ...share, originalAmount: null })),
         money: { kind: "trip" },
-      });
+      }, "keep", args.bookingId ?? null);
       if (result !== "ok") throw new Error(`Could not add the cost "${args.description}".`);
     }
     const bea = { userId: BEA, spotId: spots.bea };
@@ -300,7 +301,7 @@ describe("demo trip", () => {
     });
     await addCost({ by: bea, description: "Surf lesson at Cloud 9", category: "activities", pesos: 2800, day: days[1]! });
     await addCost({ by: jo, description: "Lunch at Kermit", category: "food", pesos: 1800, day: days[1]! });
-    await addCost({ by: migs, description: "Cottage stay", category: "lodging", pesos: 5200, day: days[0]! });
+    await addCost({ by: migs, description: "Cottage stay", category: "lodging", pesos: 5200, day: days[0]!, bookingId: madeBookings[1] });
     await addCost({
       by: jo,
       description: "Airport van",
