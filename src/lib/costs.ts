@@ -3,7 +3,7 @@ import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, sql } from "dri
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
-import { cost, costShare, payment, trip, tripMember } from "@/db/trip-schema";
+import { booking, cost, costShare, payment, trip, tripMember } from "@/db/trip-schema";
 import { firstNameOf } from "@/lib/display-name";
 import { isMemberOf } from "@/lib/ideas";
 import type { CostInput, CostMoney } from "@/lib/cost-input";
@@ -387,12 +387,15 @@ function photoColumns(photo: CostPhotoChange, userId: string) {
 // there (made by this person in this trip) changes nothing and counts as "ok". The currency
 // is the trip's currency as it is now. "repeat" is that same save again (a photo sent with it
 // was not used, so the caller deletes it). A new cost's photo is `{ set: path }` or nothing.
+// `bookingId` links the cost to the booking it was logged from, but only when that booking is
+// in this same trip; any other id saves the cost with no link.
 export async function createCost(
   tripId: string,
   userId: string,
   id: string,
   input: CostInput,
   photo: CostPhotoChange = "keep",
+  bookingId: string | null = null,
 ): Promise<"ok" | "repeat" | "not-found"> {
   const original = originalColumns(input.money);
   const photoNew = photoColumns(photo, userId);
@@ -421,6 +424,10 @@ export async function createCost(
           photoPath: sql<string | null>`${photoNew.path}::text`.as("photo_path"),
           photoBy: sql<string | null>`${photoNew.by}::text`.as("photo_by"),
           photoAt: sql<Date | null>`${photoNew.at}::timestamp`.as("photo_at"),
+          bookingId:
+            bookingId === null
+              ? sql<string | null>`null::text`.as("booking_id")
+              : sql<string | null>`(select ${booking.id} from ${booking} where ${booking.id} = ${bookingId}::text and ${booking.tripId} = ${tripId}::text)`.as("booking_id"),
         })
         .from(trip)
         .where(
