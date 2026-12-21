@@ -1,8 +1,9 @@
-import type { ReactElement } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LogCostPage from "./new/page";
 import EditCostPage from "./[costId]/edit/page";
+import { CostForm } from "@/components/cost-form";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUserForPage: vi.fn(),
@@ -38,14 +39,32 @@ type Props = {
 };
 
 // Each page keeps its work in a component inside Suspense, so run that component directly.
-async function run(page: (props: never) => unknown, costId?: string, search: Record<string, string> = {}) {
+async function load(page: (props: never) => unknown, costId?: string, search: Record<string, string> = {}) {
   const element = (page as (props: Props) => ReactElement<{ children: ReactElement<Props> }>)({
     params: Promise.resolve({ tripId: "trip-1", costId }),
     searchParams: Promise.resolve(search),
   });
   const content = element.props.children;
   const render = content.type as (props: Props) => Promise<ReactElement>;
-  return renderToStaticMarkup(await render(content.props));
+  return render(content.props);
+}
+
+async function run(...args: Parameters<typeof load>) {
+  return renderToStaticMarkup(await load(...args));
+}
+
+// The form's element as the page returns it. Its key never reaches the markup, and React starts a fresh form
+// when the key changes.
+function findForm(node: ReactNode): ReactElement<{ costId: string }> | null {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findForm(child);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (!isValidElement<{ children?: ReactNode }>(node)) return null;
+  return node.type === CostForm ? (node as ReactElement<{ costId: string }>) : findForm(node.props.children);
 }
 
 // The mocked form prints its props as JSON, which the markup escapes; read it back plainly.
@@ -195,6 +214,26 @@ describe("Log a cost page", () => {
     });
     const html = await run(LogCostPage, undefined, { booking: "booking-1" });
     expect(formProps(html).values).toMatchObject({ amount: "3900.00", currency: "PHP", rate: "" });
+  });
+
+  it("starts a fresh form for another booking, no booking or changed values, and keeps it for the same booking", async () => {
+    const stay = { id: "booking-1", kind: "stay", name: "Lagoon View Cottages", pricePerPerson: 1300, priceCurrency: "PHP" };
+    const open = async (booking: typeof stay | null) => {
+      mocks.getBookingForMember.mockResolvedValue(booking);
+      const form = findForm(await load(LogCostPage, undefined, booking ? { booking: booking.id } : {}));
+      return { key: form!.key, costId: form!.props.costId };
+    };
+
+    const first = await open(stay);
+    const again = await open(stay);
+    expect(again.costId).not.toBe(first.costId);
+    expect(again.key).toBe(first.key);
+
+    // The other booking has the same name and price, so only its id tells them apart.
+    expect((await open({ ...stay, id: "booking-2" })).key).not.toBe(first.key);
+    expect((await open(null)).key).not.toBe(first.key);
+    expect((await open({ ...stay, pricePerPerson: 1400 })).key).not.toBe(first.key);
+    expect((await open({ ...stay, name: "Lagoon View Villas" })).key).not.toBe(first.key);
   });
 
   it("opens the usual empty form when the booking is not one this person can see", async () => {
