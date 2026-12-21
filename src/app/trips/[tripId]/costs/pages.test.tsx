@@ -184,6 +184,19 @@ describe("Log a cost page", () => {
     expect(html).toContain('href="/trips/trip-1/bookings"');
   });
 
+  it("opens a booking's price in the trip's currency with no rate, even after a cost in another currency", async () => {
+    mocks.getNewCostDefaults.mockResolvedValue({ currency: "USD", rate: "0.017" });
+    mocks.getBookingForMember.mockResolvedValue({
+      id: "booking-1",
+      kind: "stay",
+      name: "Lagoon View Cottages",
+      pricePerPerson: 1300,
+      priceCurrency: "PHP",
+    });
+    const html = await run(LogCostPage, undefined, { booking: "booking-1" });
+    expect(formProps(html).values).toMatchObject({ amount: "3900.00", currency: "PHP", rate: "" });
+  });
+
   it("opens the usual empty form when the booking is not one this person can see", async () => {
     const html = await run(LogCostPage, undefined, { booking: "someone-elses" });
     expect(formProps(html)).toMatchObject({
