@@ -43,8 +43,15 @@ async function LogCostContent({
     tripStart: trip.startDate,
     defaults,
   });
+  // A filled amount is in the trip's currency, not the one last used, and that rate no longer applies.
   const values = filled
-    ? { ...baseValues, description: filled.description, amount: filled.amount, category: filled.category }
+    ? {
+        ...baseValues,
+        description: filled.description,
+        amount: filled.amount,
+        category: filled.category,
+        ...(filled.amount !== "" ? { currency: trip.currency, rate: "" } : {}),
+      }
     : baseValues;
 
   return (
