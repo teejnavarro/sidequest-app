@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addToScheduleAction, moveScheduleItemAction, removeScheduleItemAction } from "./actions";
+import { addToScheduleAction, moveItemToDayAction, moveScheduleItemAction, removeScheduleItemAction } from "./actions";
 import { emptyScheduleValues } from "@/lib/schedule-form-state";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getScheduleItemForMember: vi.fn(),
   moveScheduleItem: vi.fn(),
   removeScheduleItem: vi.fn(),
+  setScheduleItemDay: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
@@ -26,6 +27,7 @@ vi.mock("@/lib/schedule", () => ({
   getScheduleItemForMember: mocks.getScheduleItemForMember,
   moveScheduleItem: mocks.moveScheduleItem,
   removeScheduleItem: mocks.removeScheduleItem,
+  setScheduleItemDay: mocks.setScheduleItemDay,
 }));
 
 const initial = { errors: {}, values: emptyScheduleValues };
@@ -66,6 +68,7 @@ beforeEach(() => {
   });
   mocks.moveScheduleItem.mockResolvedValue(true);
   mocks.removeScheduleItem.mockResolvedValue(true);
+  mocks.setScheduleItemDay.mockResolvedValue(true);
 });
 
 describe("addToScheduleAction", () => {
@@ -301,6 +304,37 @@ describe("removeScheduleItemAction", () => {
       error: "Couldn't save the schedule. Please try again.",
     });
     expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveItemToDayAction (the drag)", () => {
+  const FAILED = { error: "Couldn't save the schedule. Please try again." };
+
+  it("changes the day as the signed-in person, refreshes the tabs and stays on the page", async () => {
+    await expect(moveItemToDayAction("trip-1", "item-1", "2027-05-10")).resolves.toEqual({});
+    expect(mocks.setScheduleItemDay).toHaveBeenCalledWith("trip-1", "item-1", "u1", "2027-05-10");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1/schedule");
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("refuses a day outside the trip", async () => {
+    const result = await moveItemToDayAction("trip-1", "item-1", "2027-05-11");
+    expect(result.error).toContain("isn't in the trip");
+    expect(mocks.setScheduleItemDay).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing for someone who is not in the trip", async () => {
+    mocks.getTripForMember.mockResolvedValue(null);
+    await expect(moveItemToDayAction("trip-1", "item-1", "2027-05-10")).resolves.toEqual(FAILED);
+    expect(mocks.setScheduleItemDay).not.toHaveBeenCalled();
+  });
+
+  it("says so when no row changed or the save failed, so the row goes back", async () => {
+    mocks.setScheduleItemDay.mockResolvedValueOnce(false);
+    await expect(moveItemToDayAction("trip-1", "item-1", "2027-05-10")).resolves.toEqual(FAILED);
+    mocks.setScheduleItemDay.mockRejectedValueOnce(new Error("offline"));
+    await expect(moveItemToDayAction("trip-1", "item-1", "2027-05-10")).resolves.toEqual(FAILED);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

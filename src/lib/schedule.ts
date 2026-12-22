@@ -247,6 +247,29 @@ export async function moveScheduleItem(
   return updated.length > 0;
 }
 
+// Moves an item to another day and records who did it. Everything else stays: its part of day or
+// time, and a new item's name and notes. For the drag on the schedule, which knows only the day.
+// The caller checks that the day is one of the trip's. Returns true only when a row changed.
+export async function setScheduleItemDay(
+  tripId: string,
+  itemId: string,
+  userId: string,
+  day: string,
+): Promise<boolean> {
+  const updated = await db
+    .update(scheduleItem)
+    .set({ day, updatedBy: userId })
+    .where(
+      and(
+        eq(scheduleItem.id, itemId),
+        eq(scheduleItem.tripId, tripId),
+        isMemberOf(tripId, userId),
+      ),
+    )
+    .returning({ id: scheduleItem.id });
+  return updated.length > 0;
+}
+
 // Takes an item off the schedule, for any member. For an idea item this sends the idea back
 // to the Approved list; for a new item it deletes it for good. Returns true only when a row
 // went, so repeating it is harmless.
