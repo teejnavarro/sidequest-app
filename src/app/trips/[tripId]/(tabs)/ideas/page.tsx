@@ -8,6 +8,7 @@ import { getTripForMember } from "@/lib/trips";
 import { hasScheduledIdeas, listIdeasForMember, type IdeaItem } from "@/lib/ideas";
 import { IDEA_TYPES, isIdeaType } from "@/lib/idea-options";
 import { IdeaCard } from "@/components/idea-card";
+import { IdeaSearch } from "@/components/idea-search";
 import { IdeaTypeIcon } from "@/components/idea-type";
 import {
   cardClass,
@@ -21,45 +22,6 @@ import {
 export const metadata: Metadata = { title: "Ideas | Sidequest" };
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-
-// A titled list of idea cards, with its count and an optional quiet note beside it.
-function IdeaList({
-  title,
-  note,
-  ideas,
-  tripId,
-  userId,
-  ownerId,
-}: {
-  title: string;
-  note?: string;
-  ideas: IdeaItem[];
-  tripId: string;
-  userId: string;
-  ownerId: string;
-}) {
-  return (
-    <section aria-label={title} className="grid gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-[15px]">{title}</h2>
-        <p className="text-[13px] text-muted">
-          <span className="tabular-nums">{ideas.length}</span>
-          {note ? ` · ${note}` : ""}
-        </p>
-      </div>
-      <div className="grid gap-4">
-        {ideas.map((idea) => (
-          <IdeaCard
-            key={idea.id}
-            idea={idea}
-            tripId={tripId}
-            canChange={idea.addedBy.id === userId || ownerId === userId}
-          />
-        ))}
-      </div>
-    </section>
-  );
-}
 
 // This page sits inside the trip layout, but that check does not protect it: it checks that
 // the person is in the trip for itself. The filter is just a word in the address
@@ -125,48 +87,44 @@ async function IdeasContent({
     );
   }
 
+  const filters = (
+    <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
+      <Link
+        href={base}
+        aria-current={selected === "all" ? "page" : undefined}
+        className={selected === "all" ? chipSelectedClass : chipClass}
+      >
+        All <span className="font-medium tabular-nums">{ideas.length}</span>
+      </Link>
+      {IDEA_TYPES.filter((type) => counts.has(type.value)).map((type) => (
+        <Link
+          key={type.value}
+          href={`${base}?type=${type.value}`}
+          aria-current={selected === type.value ? "page" : undefined}
+          className={selected === type.value ? chipSelectedClass : chipClass}
+        >
+          <IdeaTypeIcon type={type.value} />
+          {type.label} <span className="font-medium tabular-nums">{counts.get(type.value)}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+
+  const cards = (list: IdeaItem[]) =>
+    list.map((idea) => ({
+      id: idea.id,
+      text: [idea.name, idea.area, idea.notes].filter(Boolean).join(" "),
+      card: <IdeaCard idea={idea} tripId={tripId} canChange={idea.addedBy.id === user.id || trip.ownerId === user.id} />,
+    }));
+  // A list with nothing in it is left out.
+  const groups = [
+    { title: "Approved, not yet scheduled", ideas: cards(approved) },
+    { title: "Ideas", note: "most liked first", ideas: cards(notApproved) },
+  ].filter((group) => group.ideas.length > 0);
+
   return (
     <main className={`${screenClass} flex-1`}>
-      <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
-        <Link
-          href={base}
-          aria-current={selected === "all" ? "page" : undefined}
-          className={selected === "all" ? chipSelectedClass : chipClass}
-        >
-          All <span className="font-medium tabular-nums">{ideas.length}</span>
-        </Link>
-        {IDEA_TYPES.filter((type) => counts.has(type.value)).map((type) => (
-          <Link
-            key={type.value}
-            href={`${base}?type=${type.value}`}
-            aria-current={selected === type.value ? "page" : undefined}
-            className={selected === type.value ? chipSelectedClass : chipClass}
-          >
-            <IdeaTypeIcon type={type.value} />
-            {type.label} <span className="font-medium tabular-nums">{counts.get(type.value)}</span>
-          </Link>
-        ))}
-      </nav>
-
-      {approved.length > 0 ? (
-        <IdeaList
-          title="Approved, not yet scheduled"
-          ideas={approved}
-          tripId={tripId}
-          userId={user.id}
-          ownerId={trip.ownerId}
-        />
-      ) : null}
-      {notApproved.length > 0 ? (
-        <IdeaList
-          title="Ideas"
-          note="most liked first"
-          ideas={notApproved}
-          tripId={tripId}
-          userId={user.id}
-          ownerId={trip.ownerId}
-        />
-      ) : null}
+      <IdeaSearch key={selected} filters={filters} groups={groups} />
 
       {addButton}
     </main>

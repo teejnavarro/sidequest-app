@@ -56,12 +56,15 @@ export function VoteButtons({
 }) {
   const [votes, setVotes] = useState(initial);
   const [error, setError] = useState("");
+  // The last thumb tapped, and how many taps so far: a new number replays the pop.
+  const [pop, setPop] = useState<{ choice: Choice; taps: number } | null>(null);
   const [saving, startSaving] = useTransition();
 
   function vote(choice: Choice) {
     const before = votes;
     setVotes(applyVote(before, choice));
     setError("");
+    setPop((last) => ({ choice, taps: (last?.taps ?? 0) + 1 }));
     const form = new FormData();
     form.set("tripId", tripId);
     form.set("ideaId", ideaId);
@@ -87,8 +90,13 @@ export function VoteButtons({
         aria-label={`Thumbs ${choice}, ${plural(count)}`}
         className={`${base} ${chosen ? "bg-blue-soft text-blue-text" : "bg-chip text-ink"}`}
       >
-        <Icon size={18} weight={chosen ? "fill" : "bold"} aria-hidden="true" />
-        {count}
+        <span
+          key={pop?.choice === choice ? pop.taps : 0}
+          className={`inline-flex items-center gap-1.5 ${pop?.choice === choice ? "badge-pop" : ""}`}
+        >
+          <Icon size={18} weight={chosen ? "fill" : "bold"} aria-hidden="true" />
+          {count}
+        </span>
       </button>
     );
   };

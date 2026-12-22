@@ -4,6 +4,7 @@ import { formatTripDates, todayInZone, tripTimeLabel } from "@/lib/trip-dates";
 import type { TripListItem } from "@/lib/trips";
 import { BalanceLine } from "@/components/balance-line";
 import { FaceStack } from "@/components/face-stack";
+import { fanStyle } from "@/components/fan-style";
 import { RouteLine } from "@/components/route-line";
 import { cardClass, pressCard, softTag } from "@/components/ui";
 
@@ -31,9 +32,9 @@ export function TripCard({ trip, now }: { trip: TripListItem; now: Date }) {
       {trip.myBalance === null ? null : (
         <BalanceLine net={trip.myBalance} currency={trip.currency} className="text-[15px]" />
       )}
-      <span className="flex items-center gap-3">
+      <span className="fan flex items-center gap-3" style={fanStyle(trip.members.length)}>
         <FaceStack people={trip.members} size={32} borderClass="border-card" decorative />
-        <span className="text-[13px] text-muted">
+        <span className="fan-text text-[13px] text-muted">
           {others > 0 ? `You + ${others}` : "Just you so far"}
         </span>
       </span>

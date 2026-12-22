@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CaretRight, DownloadSimple, Plus, Trash } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, DownloadSimple, PencilSimple, Plus, Trash } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { getBalancesForMember, listCostsForMember, type CostListItem } from "@/lib/costs";
@@ -10,6 +10,7 @@ import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/schedule-options";
 import { BalanceLine } from "@/components/balance-line";
 import { CostCategoryIcon } from "@/components/cost-category";
+import { SwipeRow } from "@/components/swipe-row";
 import { cardClass, focusRing, linkClass, primaryButton, screenClass, skeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Costs | Sidequest" };
@@ -17,40 +18,58 @@ export const metadata: Metadata = { title: "Costs | Sidequest" };
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // One row: what, how much, who paid, the viewer's share, and who added or edited it. The
-// whole row opens the cost's breakdown page.
+// whole row opens the cost's breakdown page. Swiping it left shows Edit and Delete, the same two
+// links that page has; Delete still asks first.
 function CostRow({ cost, tripId }: { cost: CostListItem; tripId: string }) {
+  const url = `/trips/${tripId}/costs/${cost.id}`;
+  const action = `grid content-center justify-items-center gap-0.5 rounded-field text-xs font-bold ${focusRing} focus-visible:outline-offset-[-3px]!`;
+  const shortcuts = (
+    <>
+      <Link href={`${url}/edit`} prefetch={false} aria-label={`Edit ${cost.description}`} className={`${action} bg-blue-soft text-blue-text`}>
+        <PencilSimple size={20} weight="bold" aria-hidden="true" />
+        Edit
+      </Link>
+      <Link href={`${url}/delete`} prefetch={false} aria-label={`Delete ${cost.description}`} className={`${action} bg-owe text-card`}>
+        <Trash size={20} weight="bold" aria-hidden="true" />
+        Delete
+      </Link>
+    </>
+  );
+
   return (
     <li className="border-t border-line first:border-t-0">
-      <Link
-        href={`/trips/${tripId}/costs/${cost.id}`}
-        className={`grid min-h-11 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-3 ${focusRing}`}
-      >
-        <span className="row-span-3 grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text">
-          <CostCategoryIcon category={cost.category} />
-        </span>
-        <span className="text-[15px] font-bold wrap-anywhere">{cost.description}</span>
-        <span className="grid justify-items-end tabular-nums">
-          <span className="text-[15px] font-bold">{formatMoney(cost.amount, cost.currency)}</span>
-          {cost.original ? (
-            <span className="text-xs text-muted">{formatMoney(cost.original.amount, cost.original.currency)}</span>
-          ) : null}
-        </span>
-        <span className="col-span-2 text-[13px] text-muted wrap-anywhere">
-          {cost.payer.isYou ? "You" : cost.payer.name}
-          {cost.payer.hasLeft ? <span className="text-muted"> (left the trip)</span> : null} paid · split {count(cost.shareCount, "way")} ·{" "}
-          {cost.myShare === null ? (
-            "you're not in this one"
-          ) : (
-            <span className="font-bold text-blue-text tabular-nums">
-              your share {formatMoney(cost.myShare, cost.currency)}
-            </span>
-          )}
-        </span>
-        <span className="col-span-2 text-xs text-muted wrap-anywhere">
-          Added by {cost.addedBy}
-          {cost.editedBy ? ` · edited by ${cost.editedBy}` : ""}
-        </span>
-      </Link>
+      <SwipeRow actions={shortcuts} actionCount={2}>
+        <Link
+          href={url}
+          className={`grid min-h-11 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 py-3 ${focusRing} focus-visible:outline-offset-[-2px]!`}
+        >
+          <span className="row-span-3 grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text">
+            <CostCategoryIcon category={cost.category} />
+          </span>
+          <span className="text-[15px] font-bold wrap-anywhere">{cost.description}</span>
+          <span className="grid justify-items-end tabular-nums">
+            <span className="text-[15px] font-bold">{formatMoney(cost.amount, cost.currency)}</span>
+            {cost.original ? (
+              <span className="text-xs text-muted">{formatMoney(cost.original.amount, cost.original.currency)}</span>
+            ) : null}
+          </span>
+          <span className="col-span-2 text-[13px] text-muted wrap-anywhere">
+            {cost.payer.isYou ? "You" : cost.payer.name}
+            {cost.payer.hasLeft ? <span className="text-muted"> (left the trip)</span> : null} paid · split {count(cost.shareCount, "way")} ·{" "}
+            {cost.myShare === null ? (
+              "you're not in this one"
+            ) : (
+              <span className="font-bold text-blue-text tabular-nums">
+                your share {formatMoney(cost.myShare, cost.currency)}
+              </span>
+            )}
+          </span>
+          <span className="col-span-2 text-xs text-muted wrap-anywhere">
+            Added by {cost.addedBy}
+            {cost.editedBy ? ` · edited by ${cost.editedBy}` : ""}
+          </span>
+        </Link>
+      </SwipeRow>
     </li>
   );
 }

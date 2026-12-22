@@ -24,7 +24,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   const Icon = state === "copied" ? Check : Copy;
   return (
     <button type="button" onClick={copy} aria-label={`Copy ${label}`} className={`${smallQuietButton} shrink-0`}>
-      <Icon size={18} weight="bold" aria-hidden="true" />
+      <Icon size={18} weight="bold" aria-hidden="true" className={state === "copied" ? "badge-pop" : ""} />
       <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy"}</span>
     </button>
   );

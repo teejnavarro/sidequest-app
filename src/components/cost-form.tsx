@@ -18,9 +18,11 @@ import {
   splitEqually,
 } from "@/lib/money";
 import { CURRENCIES } from "@/lib/trip-options";
+import { BottomSheet, closeSheet } from "@/components/bottom-sheet";
 import { CostReviewView } from "@/components/cost-review";
 import { Face } from "@/components/face";
 import { Field, describedBy } from "@/components/form-fields";
+import { GlidePill } from "@/components/glide-pill";
 import { ImagePicker } from "@/components/image-picker";
 import {
   errorClass,
@@ -53,8 +55,9 @@ type CostFormProps = {
   amountHelp?: string | null;
 };
 
-// Both the form and the review form carry this id. The photo picker stays mounted outside them
-// (so a picked file survives the swap to the review) and its inputs point here.
+// The form carries this id, or the review form while its sheet is up: never both at once. The
+// photo picker stays mounted outside them and its inputs point here, so a picked file is posted
+// with whichever one is sent.
 const FORM_ID = "cost-form";
 
 const placeholder = "placeholder:text-muted";
@@ -165,7 +168,7 @@ function convertLine(options: {
 }
 
 // One form for logging and editing a cost. "Review" sends it to the server, which checks it
-// and works out the split; the review then replaces the form, and "Save" sends it again so
+// and works out the split; the review then opens in a sheet over the form, and "Save" sends it again so
 // the server checks once more. After an error the server sends back what was typed.
 export function CostForm(props: CostFormProps) {
   const initial: CostFormState = { errors: {}, values: props.values, review: null, notice: null, updatedAt: props.updatedAt };
@@ -211,39 +214,41 @@ export function CostForm(props: CostFormProps) {
   const reviewing = state.review !== null && hiddenFor !== state;
   const reviewForm =
     state.review && hiddenFor !== state ? (
-      <form id={FORM_ID} action={formAction} className="grid gap-5">
-        {hidden}
-        <input type="hidden" name="step" value="save" />
-        <input type="hidden" name="description" value={values.description} />
-        <input type="hidden" name="amount" value={values.amount} />
-        <input type="hidden" name="currency" value={values.currency} />
-        <input type="hidden" name="fx" value={values.fx} />
-        <input type="hidden" name="rate" value={values.rate} />
-        <input type="hidden" name="charged" value={values.charged} />
-        <input type="hidden" name="paidBy" value={values.paidBy} />
-        {values.sharedBy.map((spotId) => (
-          <input key={spotId} type="hidden" name="sharedBy" value={spotId} />
-        ))}
-        <input type="hidden" name="spentOn" value={values.spentOn} />
-        <input type="hidden" name="category" value={values.category} />
-        <input type="hidden" name="split" value={values.split} />
-        {values.split === "items"
-          ? values.sharedBy.map((spotId) => (
-              <input key={spotId} type="hidden" name={`own:${spotId}`} value={values.own[spotId] ?? ""} />
-            ))
-          : null}
+      <BottomSheet label="Review" onClose={() => setHiddenFor(state)}>
+        <form id={FORM_ID} action={formAction} className="grid gap-5">
+          {hidden}
+          <input type="hidden" name="step" value="save" />
+          <input type="hidden" name="description" value={values.description} />
+          <input type="hidden" name="amount" value={values.amount} />
+          <input type="hidden" name="currency" value={values.currency} />
+          <input type="hidden" name="fx" value={values.fx} />
+          <input type="hidden" name="rate" value={values.rate} />
+          <input type="hidden" name="charged" value={values.charged} />
+          <input type="hidden" name="paidBy" value={values.paidBy} />
+          {values.sharedBy.map((spotId) => (
+            <input key={spotId} type="hidden" name="sharedBy" value={spotId} />
+          ))}
+          <input type="hidden" name="spentOn" value={values.spentOn} />
+          <input type="hidden" name="category" value={values.category} />
+          <input type="hidden" name="split" value={values.split} />
+          {values.split === "items"
+            ? values.sharedBy.map((spotId) => (
+                <input key={spotId} type="hidden" name={`own:${spotId}`} value={values.own[spotId] ?? ""} />
+              ))
+            : null}
 
-        <CostReviewView review={state.review} />
+          <CostReviewView review={state.review} />
 
-        <div className="grid gap-3">
-          <button type="submit" disabled={pending} className={`${primaryButton} w-full`}>
-            {pending ? "Saving…" : props.mode === "new" ? "Save cost" : "Save changes"}
-          </button>
-          <button type="button" onClick={() => setHiddenFor(state)} className={`${quietButton} w-full`}>
-            Change something
-          </button>
-        </div>
-      </form>
+          <div className="grid gap-3">
+            <button type="submit" disabled={pending} className={`${primaryButton} w-full`}>
+              {pending ? "Saving…" : props.mode === "new" ? "Save cost" : "Save changes"}
+            </button>
+            <button type="button" onClick={closeSheet} className={`${quietButton} w-full`}>
+              Change something
+            </button>
+          </div>
+        </form>
+      </BottomSheet>
     ) : null;
 
   const foreign = currency !== props.currency;
@@ -253,9 +258,10 @@ export function CostForm(props: CostFormProps) {
   const chargedLabel = props.currency === "PHP" ? "Pesos" : props.currency;
   const currencies = [props.currency, ...CURRENCIES.map((option) => option.value).filter((code) => code !== props.currency)];
 
-  // A new key gives the boxes fresh values when the server sends back a newer copy.
+  // A new key gives the boxes fresh values when the server sends back a newer copy, and what was
+  // typed when the review opens or closes over them.
   const editForm = (
-    <form id={FORM_ID} key={`${state.updatedAt}|${state.notice ?? ""}`} action={formAction} className="grid" noValidate>
+    <form id={reviewing ? undefined : FORM_ID} key={`${state.updatedAt}|${state.notice ?? ""}|${reviewing}`} action={formAction} className="grid" noValidate>
       {hidden}
       <input type="hidden" name="step" value="review" />
 
@@ -336,11 +342,12 @@ export function CostForm(props: CostFormProps) {
           {foreign ? (
             <div className="grid gap-3 rounded-field bg-chip p-3">
               <div className="grid grid-cols-2 rounded-full border border-line bg-card p-1">
+                <GlidePill index={fx === "charged" ? 1 : 0} />
                 {[
-                  { value: "rate", label: "Use a rate" },
-                  { value: "charged", label: `Card charged ${props.currency === "PHP" ? "pesos" : props.currency}` },
+                  { value: "rate", column: "col-start-1", label: "Use a rate" },
+                  { value: "charged", column: "col-start-2", label: `Card charged ${props.currency === "PHP" ? "pesos" : props.currency}` },
                 ].map((option) => (
-                  <label key={option.value} className="relative">
+                  <label key={option.value} className={`relative row-start-1 ${option.column}`}>
                     <input
                       type="radio"
                       name="fx"
@@ -349,7 +356,7 @@ export function CostForm(props: CostFormProps) {
                       onChange={() => setFx(option.value)}
                       className="peer absolute inset-0 size-full cursor-pointer opacity-0"
                     />
-                    <span className="grid min-h-9 place-items-center rounded-full px-1.5 text-center text-[13px] font-bold peer-checked:bg-blue-soft peer-checked:text-blue-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-text">
+                    <span className="grid min-h-9 place-items-center rounded-full px-1.5 text-center text-[13px] font-bold peer-checked:text-blue-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-text">
                       {option.label}
                     </span>
                   </label>
@@ -542,9 +549,9 @@ export function CostForm(props: CostFormProps) {
 
   return (
     <div className="grid gap-6">
-      {reviewForm ?? editForm}
-      {/* Mounted for good, hidden while the review shows, so the picked file is still there on Save. */}
-      <div className={reviewing ? "hidden" : "grid min-w-0 gap-1.5"}>
+      {editForm}
+      {/* Mounted for good, so the picked file is still there on Save. */}
+      <div className="grid min-w-0 gap-1.5">
         <span className={labelClass}>Receipt photo (optional)</span>
         <ImagePicker
           name="photo"
@@ -557,16 +564,14 @@ export function CostForm(props: CostFormProps) {
           previewAlt="Receipt photo"
         />
       </div>
-      {reviewing ? null : (
-        <>
-          <p role="alert" className={`${errorClass} empty:hidden`}>
-            {errors.form}
-          </p>
-          <button type="submit" form={FORM_ID} disabled={pending} className={`${primaryButton} w-full`}>
-            {pending ? "Checking…" : "Review"}
-          </button>
-        </>
-      )}
+      <p role="alert" className={`${errorClass} empty:hidden`}>
+        {errors.form}
+      </p>
+      {/* Off while the review is up: its form has the id then, and this must never save it. */}
+      <button type="submit" form={FORM_ID} disabled={pending || reviewing} className={`${primaryButton} w-full`}>
+        {pending && !reviewing ? "Checking…" : "Review"}
+      </button>
+      {reviewForm}
     </div>
   );
 }

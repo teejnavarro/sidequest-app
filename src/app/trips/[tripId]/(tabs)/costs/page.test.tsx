@@ -244,7 +244,11 @@ describe("the Costs tab", () => {
     });
     const html = await render();
     expect(html).toContain('href="/trips/trip-1/costs/cost-1"');
-    expect(html).not.toContain("/costs/cost-1/edit");
+    // Edit and Delete are only shortcuts behind the row: out of reach until it is swiped open.
+    const shortcuts = html.match(/<div inert=""[^>]*>(.*?)<\/div>/)![1];
+    expect(shortcuts).toContain("/costs/cost-1/edit");
+    expect(shortcuts).toContain("/costs/cost-1/delete");
+    expect(html.replace(shortcuts, "")).not.toMatch(/costs\/cost-1\/(edit|delete)/);
     expect(html).toMatch(/wrap-anywhere">Supercalifragilistic/);
   });
 });

@@ -311,7 +311,8 @@ describe("CostForm, another currency", () => {
     };
     fake.serverState = { errors: {}, values, review, notice: null, updatedAt: "" };
     try {
-      const html = form({ values });
+      // Only the sheet: the form behind it has boxes with the same names.
+      const html = form({ values }).match(/<dialog.*<\/dialog>/)![0];
       expect(html).toContain('name="currency" value="VND"');
       expect(html).toContain('name="fx" value="charged"');
       expect(html).toContain('name="rate" value="435"');
@@ -372,17 +373,18 @@ describe("CostForm, receipt photo", () => {
     expect(html).toMatch(/<button type="submit" form="cost-form"[^>]*>Review<\/button>/);
   });
 
-  it("keeps the picker mounted but hidden while the review shows, with the same form id", () => {
+  it("keeps the picker mounted while the review shows, posting with the save form and only it", () => {
     fake.serverState = { errors: {}, values: { ...emptyCostValues, paidBy: "a", sharedBy: ["a"] }, review, notice: null, updatedAt: "" };
     try {
       const html = form();
       expect(html).toContain("Check this cost");
-      expect(html).toContain('<form id="cost-form"');
+      expect(html.match(/id="cost-form"/g)).toHaveLength(1);
+      expect(html).toMatch(/<dialog(?:(?!<\/dialog>).)*<form id="cost-form"(?:(?!<\/form>).)*name="step" value="save"/);
       expect(inputsOf(html)).toHaveLength(2);
       for (const input of inputsOf(html)) expect(input).toContain('form="cost-form"');
-      expect(html).toMatch(/<div class="hidden"><span[^>]*>Receipt photo \(optional\)/);
       expect(html).toContain("With a receipt photo.");
-      expect(html).not.toContain(">Review</button>");
+      // The form's own button now points at the save form, so it must not work.
+      expect(html).toMatch(/<button type="submit" form="cost-form" disabled=""[^>]*>Review<\/button>/);
     } finally {
       fake.serverState = null;
     }

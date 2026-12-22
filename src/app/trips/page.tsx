@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { listMyTrips } from "@/lib/trips";
+import { AccountMenu } from "@/components/account-menu";
 import { Band } from "@/components/band";
 import { Face } from "@/components/face";
 import { TripCard } from "@/components/trip-card";
@@ -24,13 +25,9 @@ async function TripsContent() {
       <Band lift>
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[30px]">My trips</h1>
-          <Link
-            href="/profile"
-            aria-label="Open your profile"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-band"
-          >
+          <AccountMenu>
             <Face userId={user.id} name={user.name} image={user.image} size={44} />
-          </Link>
+          </AccountMenu>
         </div>
       </Band>
       <main className={`${screenBase} -mt-5`}>

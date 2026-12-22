@@ -7,6 +7,7 @@ import { getTripForMember, listTripMembers } from "@/lib/trips";
 import { formatTripRange, todayInZone, tripTimeLabel } from "@/lib/trip-dates";
 import { timeZoneLabel, timeZoneOffset } from "@/lib/trip-options";
 import { Band } from "@/components/band";
+import { FaceFan } from "@/components/face-fan";
 import { FaceStack } from "@/components/face-stack";
 import { TripTabs } from "@/components/trip-tabs";
 import { amberTag, linkClass, skeleton } from "@/components/ui";
@@ -76,10 +77,10 @@ async function TripShell({
             <span className={amberTag}>{timeTag}</span>
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-[13px] text-band-muted">
+            <FaceFan count={members.length}>
               <FaceStack people={members} size={32} borderClass="border-band" />
-              <span>{going}</span>
-            </span>
+              <span className="fan-text">{going}</span>
+            </FaceFan>
             <Link
               href={`/trips/${trip.id}/invite`}
               className="inline-flex min-h-11 items-center rounded-full bg-on-band/15 px-4 text-sm font-bold text-on-band focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-band"
