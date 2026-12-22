@@ -52,6 +52,7 @@ const stay = {
   id: "booking-1",
   kind: "stay",
   name: "Lagoon View Cottages",
+  link: null,
   address: null,
   checkIn: { day: "2027-03-12", time: null },
   checkOut: { day: "2027-03-15", time: null },

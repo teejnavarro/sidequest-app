@@ -55,7 +55,7 @@ const flight = input({
 const stay = input({
   kind: "stay",
   name: "Lagoon View Cottages",
-  address: "Tourism Rd\nDistrict 1",
+  link: "https://maps.app.goo.gl/abc",
   startDay: "2027-03-12",
   startTime: "14:00",
   endDay: "2027-03-15",
@@ -169,7 +169,8 @@ describe("bookings privacy layer on the dev database", () => {
     expect(await bookings.getBookingForMember(tripA, id, MEMBER)).toMatchObject({
       kind: "stay",
       name: "Lagoon View Cottages",
-      address: "Tourism Rd\nDistrict 1",
+      link: "https://maps.app.goo.gl/abc",
+      address: null,
       checkIn: { day: "2027-03-12", time: "14:00" },
       checkOut: { day: "2027-03-15", time: null },
       nights: 3,
@@ -182,7 +183,7 @@ describe("bookings privacy layer on the dev database", () => {
     await expect(bookings.updateBooking(tripA, id, MEMBER, changed)).resolves.toBe(true);
     expect(await bookings.getBookingForMember(tripA, id, OWNER)).toMatchObject({
       name: "Bamboo House",
-      address: null,
+      link: null,
       checkIn: { day: "2027-03-13", time: null },
       nights: 1,
       pricePerPerson: 1200,
@@ -298,13 +299,24 @@ describe("bookings privacy layer on the dev database", () => {
       await expect(bookings.getBookingForMember(tripA, bookingId, STRANGER)).resolves.toBeNull();
     });
 
-    it("keeps the cost, without its link, when the booking is deleted", async () => {
+    it("moves the cost to the trash when a member deletes the booking, and it can come back", async () => {
       const bookingId = (await bookings.createBooking(tripA, OWNER, stay))!;
       const costId = await logFrom(bookingId);
       expect((await costRow(costId)).bookingId).toBe(bookingId);
 
+      // A stranger deletes nothing, so the cost stays live.
+      await expect(bookings.deleteBooking(tripA, bookingId, OWNER_TWO)).resolves.toBe(false);
+      expect((await costRow(costId)).deletedAt).toBeNull();
+
       await expect(bookings.deleteBooking(tripA, bookingId, OWNER)).resolves.toBe(true);
-      expect(await costRow(costId)).toMatchObject({ amount: 520000, deletedAt: null, bookingId: null });
+      expect(await costRow(costId)).toMatchObject({
+        amount: 520000,
+        deletedAt: expect.any(Date),
+        deletedBy: OWNER,
+        bookingId: null,
+      });
+      await expect(costs.restoreCost(tripA, costId, OWNER)).resolves.toBe(true);
+      expect(await costRow(costId)).toMatchObject({ amount: 520000, deletedAt: null });
     });
 
     it("saves the cost with no link when the booking belongs to another trip", async () => {

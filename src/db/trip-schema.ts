@@ -242,7 +242,8 @@ export const cost = pgTable(
     photoPath: text("photo_path"),
     photoBy: text("photo_by").references(() => user.id),
     photoAt: timestamp("photo_at"),
-    // The booking this cost was logged from (SQ-017), or null. Deleting the booking keeps the cost.
+    // The booking this cost was logged from (SQ-017), or null. Deleting the booking
+    // clears this and moves the cost to the trash (deleteBooking).
     bookingId: text("booking_id").references(() => booking.id, { onDelete: "set null" }),
   },
   (table) => [
@@ -407,7 +408,7 @@ export const booking = pgTable(
     // The landing day / check-out day, "YYYY-MM-DD".
     endDay: date("end_day", { mode: "string" }).notNull(),
     endTime: text("end_time"),
-    // Stay only.
+    // Stay only: the Google Maps link, or a typed address on older bookings (lib/web-link.ts).
     address: text("address"),
     reference: text("reference"),
     notes: text("notes"),

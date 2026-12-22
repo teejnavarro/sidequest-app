@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BookingCard } from "./booking-card";
-import type { FlightView } from "@/lib/booking-view";
+import type { FlightView, StayView } from "@/lib/booking-view";
+
+vi.mock("server-only", () => ({}));
 
 const manilaToSaigon: FlightView = {
   id: "booking-1",
@@ -50,5 +52,30 @@ describe("BookingCard, logging it as a paid cost", () => {
     expect(text(renderToStaticMarkup(<BookingCard view={{ ...manilaToSaigon, logged: mine }} tripId="trip-1" />))).toContain(
       "paid by you",
     );
+  });
+});
+
+describe("BookingCard, opening a stay in Google Maps", () => {
+  const stay: StayView = {
+    ...manilaToSaigon,
+    kind: "stay",
+    name: "Lagoon View Cottages",
+    link: "https://maps.app.goo.gl/abc",
+    address: null,
+    checkIn: { day: "2027-05-08", time: null },
+    checkOut: { day: "2027-05-09", time: null },
+    nights: 1,
+  };
+  const html = (over: Partial<StayView> = {}) =>
+    renderToStaticMarkup(<BookingCard view={{ ...stay, ...over }} tripId="trip-1" />);
+
+  it("opens the saved link and never prints it, and has no map button without one", () => {
+    expect(html()).toMatch(/<a href="https:\/\/maps\.app\.goo\.gl\/abc"[^>]*>(?:(?!<\/a>).)*Open in Google Maps<\/a>/);
+    expect(html().replace(/<[^>]+>/g, "")).not.toContain("https://");
+    expect(html({ link: "https://www.google.com/maps/place/Lagoon+View/" })).toMatch(
+      /<\/a><iframe src="https:\/\/www\.google\.com\/maps\?q=Lagoon%20View[^>]*title="Map of Lagoon View Cottages"/,
+    );
+    expect(html({ link: "https://example.com" })).not.toContain("<iframe");
+    expect(html({ link: null })).not.toContain("Google Maps");
   });
 });

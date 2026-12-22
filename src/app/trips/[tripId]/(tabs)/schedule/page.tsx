@@ -10,6 +10,7 @@ import { listBookingsForMember } from "@/lib/bookings";
 import { mergeDay, scheduleRowsFor, type BookingRow } from "@/lib/booking-schedule";
 import { tripDays, whenLabel } from "@/lib/schedule-options";
 import { todayInZone } from "@/lib/trip-dates";
+import { DragHandle } from "@/components/drag-handle";
 import { ScrollToToday } from "@/components/scroll-to-today";
 import {
   cardClass,
@@ -22,10 +23,11 @@ import {
 
 export const metadata: Metadata = { title: "Schedule | Sidequest" };
 
-// One row: when, what, and the quiet line under it. The whole row opens the Move page.
-function ItemRow({ item, tripId }: { item: ScheduleListItem; tripId: string }) {
+// One row: when, what, and the quiet line under it. The row opens the Move page; the grip
+// beside it drags the item to another day (left out when there is no other day to go to).
+function ItemRow({ item, tripId, canDrag }: { item: ScheduleListItem; tripId: string; canDrag: boolean }) {
   return (
-    <li className="border-t border-line first:border-t-0">
+    <li data-drag-item className={`border-t border-line first:border-t-0 ${canDrag ? "grid grid-cols-[minmax(0,1fr)_auto]" : ""}`}>
       <Link
         href={`/trips/${tripId}/schedule/${item.id}/edit`}
         className={`grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-2.5 ${focusRing}`}
@@ -46,6 +48,7 @@ function ItemRow({ item, tripId }: { item: ScheduleListItem; tripId: string }) {
           Last changed by {item.updatedBy.firstName}
         </span>
       </Link>
+      {canDrag ? <DragHandle tripId={tripId} itemId={item.id} day={item.day} /> : null}
     </li>
   );
 }
@@ -72,7 +75,7 @@ function BookingRowItem({ row, tripId }: { row: BookingRow; tripId: string }) {
   );
 }
 
-// A day's card. Today's card has a blue edge and a "Today" tag.
+// A day's card. With `dropDay`, items can be dropped on it. Today's card has a blue edge and a "Today" tag.
 function DayCard({
   id,
   title,
@@ -81,6 +84,8 @@ function DayCard({
   items,
   rows = [],
   tripId,
+  dropDay,
+  canDrag,
 }: {
   id?: string;
   title: string;
@@ -89,12 +94,15 @@ function DayCard({
   items: ScheduleListItem[];
   rows?: BookingRow[];
   tripId: string;
+  dropDay?: string;
+  canDrag: boolean;
 }) {
   const entries = mergeDay(items, rows);
   return (
     <section
       id={id}
       aria-label={title}
+      data-drop-day={dropDay}
       className={`${cardClass} gap-1 ${isToday ? "border-2 border-blue-text" : ""}`}
     >
       <div className="flex items-baseline justify-between gap-2">
@@ -105,7 +113,7 @@ function DayCard({
         <ul>
           {entries.map((entry) =>
             entry.type === "item" ? (
-              <ItemRow key={entry.item.id} item={entry.item} tripId={tripId} />
+              <ItemRow key={entry.item.id} item={entry.item} tripId={tripId} canDrag={canDrag} />
             ) : (
               <BookingRowItem key={entry.row.key} row={entry.row} tripId={tripId} />
             ),
@@ -154,9 +162,11 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
           items={items.filter((item) => item.day === day.day)}
           rows={bookingRows.filter((row) => row.day === day.day)}
           tripId={tripId}
+          dropDay={day.day}
+          canDrag={days.length > 1}
         />
       ))}
-      {needsNewDay.length > 0 ? <DayCard title="Needs a new day" items={needsNewDay} tripId={tripId} /> : null}
+      {needsNewDay.length > 0 ? <DayCard title="Needs a new day" items={needsNewDay} tripId={tripId} canDrag /> : null}
 
       <Link href={`/trips/${tripId}/schedule/add`} className={`${primaryButton} w-full`}>
         <CalendarPlus size={20} weight="bold" aria-hidden="true" />

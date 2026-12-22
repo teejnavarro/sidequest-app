@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { IdeaCard } from "./idea-card";
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/app/trips/[tripId]/ideas/actions", () => ({
   voteAction: async () => ({ error: "unused" }),
   approveAction: async () => {},
@@ -57,12 +58,18 @@ describe("IdeaCard", () => {
     expect(html()).not.toContain("<details");
   });
 
-  it("says Notes and link when there are notes or a link, and More when only Edit applies", () => {
-    expect(html({ notes: "Cash only." })).toContain("Notes and link");
-    expect(html({ link: "https://example.com" })).toContain("Notes and link");
+  it("shows the map button on the card itself, with nothing to open first", () => {
+    const card = html({ link: "https://maps.app.goo.gl/abc", notes: "Cash only." });
+    expect(card).toMatch(/<a href="https:\/\/maps\.app\.goo\.gl\/abc"[^>]*>(?:(?!<\/a>).)*Open in Google Maps<\/a>/);
+    expect(card.indexOf("Open in Google Maps")).toBeLessThan(card.indexOf("<details"));
+    expect(html({ link: "https://example.com" })).not.toContain("<details");
+  });
+
+  it("says Notes when there are notes, and More when only Edit applies", () => {
+    expect(html({ notes: "Cash only." })).toContain(">Notes");
     const onlyEdit = html({}, true);
     expect(onlyEdit).toContain(">More");
-    expect(onlyEdit).not.toContain("Notes and link");
+    expect(onlyEdit).not.toContain(">Notes");
   });
 
   it("keeps line breaks in notes and lets long words wrap", () => {

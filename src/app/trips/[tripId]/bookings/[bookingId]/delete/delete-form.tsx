@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { deleteBookingAction, type DeleteBookingState } from "../../actions";
-import { dangerButton, errorClass } from "@/components/ui";
+import { HoldButton } from "@/components/hold-button";
+import { errorClass } from "@/components/ui";
 
 const initialState: DeleteBookingState = {};
 
@@ -13,9 +14,7 @@ export function DeleteBookingForm({ tripId, bookingId }: { tripId: string; booki
     <form action={formAction} className="grid gap-3">
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="bookingId" value={bookingId} />
-      <button type="submit" disabled={pending} className={`${dangerButton} w-full`}>
-        {pending ? "Deleting…" : "Delete booking"}
-      </button>
+      <HoldButton label="Delete booking" pendingLabel="Deleting…" pending={pending} />
       <p role="alert" className={`${errorClass} empty:hidden`}>
         {state.error}
       </p>

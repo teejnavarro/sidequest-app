@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateBookingInput } from "@/lib/booking-input";
+import { placeOf } from "@/lib/web-link";
 
 const trip = { startDate: "2027-03-12", endDate: "2027-03-15" };
 
@@ -140,5 +141,22 @@ describe("booking days stay inside the trip (P10)", () => {
 
   it("saves a stay on trip days", () => {
     expect(validateBookingInput(stay, trip).ok).toBe(true);
+  });
+});
+
+describe("a stay's Google Maps link", () => {
+  it("saves a web link and refuses anything else", () => {
+    const link = "https://maps.app.goo.gl/abc";
+    expect(validateBookingInput({ ...stay, link }, trip)).toMatchObject({ ok: true, value: { link } });
+    for (const bad of ["Tourism Rd, General Luna", "javascript:alert(1)"]) {
+      expect(errorsOf({ ...stay, link: bad })).toEqual({ link: "Paste a full link, starting with https://" });
+    }
+  });
+
+  it("can still save a booking whose place was typed as an address before", () => {
+    const longest = "Đường Nguyễn Huệ, ".repeat(12).slice(0, 200);
+    const { link, address } = placeOf(longest);
+    expect(address).toBe(longest);
+    expect(validateBookingInput({ ...stay, link }, trip)).toMatchObject({ ok: true, value: { link } });
   });
 });

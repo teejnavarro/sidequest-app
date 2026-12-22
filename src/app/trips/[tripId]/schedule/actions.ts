@@ -10,6 +10,7 @@ import {
   getScheduleItemForMember,
   moveScheduleItem,
   removeScheduleItem,
+  setScheduleItemDay,
 } from "@/lib/schedule";
 import { validateScheduleInput } from "@/lib/schedule-input";
 import { tripDays } from "@/lib/schedule-options";
@@ -122,6 +123,32 @@ export async function moveScheduleItemAction(
 
   refresh(tripId);
   redirect(target);
+}
+
+// The drag on the schedule: another day, same time. It stays on the page, so it sends back an
+// error instead of redirecting. The arguments come from the browser, so they are checked like a
+// form: the day must be one of the trip's, and the database decides who may move the item.
+export async function moveItemToDayAction(
+  tripId: string,
+  itemId: string,
+  day: string,
+): Promise<{ error?: string }> {
+  const user = await getCurrentUser();
+  if ([tripId, itemId, day].some((value) => typeof value !== "string")) return { error: SAVE_FAILED };
+
+  try {
+    const trip = await getTripForMember(tripId, user.id);
+    if (!trip) return { error: SAVE_FAILED };
+    if (!tripDays(trip.startDate, trip.endDate).some((option) => option.day === day)) {
+      return { error: "That day isn't in the trip anymore." };
+    }
+    if (!(await setScheduleItemDay(tripId, itemId, user.id, day))) return { error: SAVE_FAILED };
+  } catch {
+    return { error: SAVE_FAILED };
+  }
+
+  refresh(tripId);
+  return {};
 }
 
 export type RemoveScheduleItemState = { error?: string };

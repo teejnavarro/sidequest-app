@@ -1,5 +1,6 @@
 import { isBlankLooking } from "@/lib/display-name";
 import { isDuration, isIdeaType } from "@/lib/idea-options";
+import { readLink } from "@/lib/web-link";
 
 export type IdeaInput = {
   name: string;
@@ -61,25 +62,9 @@ export function validateIdeaInput(raw: Record<string, unknown>): IdeaInputResult
   const duration = text(raw.duration);
   if (!isDuration(duration)) errors.duration = "Pick how long it takes.";
 
-  // Link: only web addresses, so nothing like javascript: can ever become a link.
-  let link: string | null = null;
-  const rawLink = text(raw.link).trim();
-  if (rawLink !== "") {
-    let ok = false;
-    try {
-      const protocol = new URL(rawLink).protocol;
-      ok = protocol === "http:" || protocol === "https:";
-    } catch {
-      ok = false;
-    }
-    if (!ok) {
-      errors.link = "Paste a full link, starting with https://";
-    } else if (length(rawLink) > LINK_MAX) {
-      errors.link = "That link is too long.";
-    } else {
-      link = rawLink;
-    }
-  }
+  const linkBox = readLink(text(raw.link), LINK_MAX);
+  if ("error" in linkBox) errors.link = linkBox.error;
+  const link = "link" in linkBox ? linkBox.link : null;
 
   const area = optionalLine(text(raw.area));
   if (area !== null && length(area) > AREA_MAX) {

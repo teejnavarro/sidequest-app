@@ -53,12 +53,16 @@ export default function PrivacyPage() {
               added it deletes their account.
             </li>
             <li>Your email: nobody. It&apos;s only used to sign you in.</li>
+            <li>
+              Google, for the small maps on ideas and stays: the place on the map, and your internet address when a
+              map loads. Google may also use its own cookies there.
+            </li>
           </ul>
         </Section>
         <Section title="Where it lives">
           <p>
             On Vercel (the website) and Neon (the database). Images are in private storage and only open after
-            the app checks who you are. Sidequest never sells or shares your data, and has no ads or trackers.
+            the app checks who you are. Sidequest never sells your data, and has no ads or trackers of its own.
           </p>
         </Section>
         <Section title="Deleting your account">
@@ -78,7 +82,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="text-[13px] text-muted">Updated 27 November 2026.</p>
+        <p className="text-[13px] text-muted">Updated 22 December 2026.</p>
       </main>
     </>
   );

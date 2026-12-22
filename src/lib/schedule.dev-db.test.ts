@@ -316,6 +316,21 @@ describe("schedule privacy layer on the dev database", () => {
     });
   });
 
+  it("a drag changes only the day, for members of that trip only", async () => {
+    const id = (await schedule.addNewItem(tripA, OWNER, { kind: "new", name: "Dragged", notes: "keep me", day: "2027-03-13", slot: "time", time: "19:30" }))!;
+    await expect(schedule.setScheduleItemDay(tripA, id, STRANGER, "2027-03-14")).resolves.toBe(false);
+    await expect(schedule.setScheduleItemDay(tripB, id, OWNER_TWO, "2027-03-14")).resolves.toBe(false);
+    await expect(schedule.setScheduleItemDay(tripA, id, MEMBER, "2027-03-14")).resolves.toBe(true);
+    expect(await schedule.getScheduleItemForMember(tripA, id, OWNER)).toMatchObject({
+      name: "Dragged",
+      notes: "keep me",
+      day: "2027-03-14",
+      slot: "time",
+      time: "19:30",
+      updatedBy: { id: MEMBER },
+    });
+  });
+
   it("does not let one kind of input change the other kind of item", async () => {
     const ideaId = await approvedIdea(tripA, OWNER, "Kind guard idea");
     const ideaItem = (await schedule.addIdeaToSchedule(tripA, OWNER, { kind: "idea", ideaId, ...morning }))!;

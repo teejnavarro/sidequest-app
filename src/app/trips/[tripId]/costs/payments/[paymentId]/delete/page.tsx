@@ -59,6 +59,7 @@ async function DeletePaymentContent({ params }: { params: Promise<{ tripId: stri
               label="Delete payment"
               pendingLabel="Deleting…"
               tone="danger"
+              hold
             />
           </div>
         </section>

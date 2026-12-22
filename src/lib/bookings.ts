@@ -10,14 +10,16 @@ import type { BookingView, FlightEnd, LoggedCost } from "@/lib/booking-view";
 import { firstNameOf } from "@/lib/display-name";
 import { isMemberOf } from "@/lib/ideas";
 import { timeZonePlace } from "@/lib/trip-options";
+import { placeOf } from "@/lib/web-link";
 import { wallClockToInstant } from "@/lib/zoned-time";
 
 // The privacy layer for flight and stay bookings, next to schedule.ts. Same rules: every
 // function checks that the person is a member of the trip inside the same database query, so
 // a stranger can never get a row or change one. Any member may add, edit or delete. Nothing
 // here ever returns an email address. Pages and actions must not query the booking table
-// any other way. The one exception to "only the booking table": loggedCosts below reads
-// `cost` and `trip_member` to show which bookings were logged as a paid cost.
+// any other way. Two exceptions to "only the booking table": loggedCosts below reads `cost` and
+// `trip_member` to show which bookings were logged as a paid cost, and deleteBooking moves those
+// costs to the trash.
 
 export type { BookingView } from "@/lib/booking-view";
 
@@ -102,7 +104,7 @@ function toView(row: Row, logged: LoggedCost | null): BookingView {
       ...shared,
       kind: "stay",
       name: row.name,
-      address: row.address,
+      ...placeOf(row.address),
       checkIn: { day: row.startDay, time: row.startTime },
       checkOut: { day: row.endDay, time: row.endTime },
       nights,
@@ -228,7 +230,7 @@ function fields(input: BookingInput) {
     startTime: input.startTime,
     endDay: input.endDay,
     endTime: input.endTime,
-    address: input.kind === "stay" ? input.address : null,
+    address: input.kind === "stay" ? input.link : null,
     reference: input.reference,
     notes: input.notes,
     pricePerPerson: input.pricePerPerson,
@@ -313,18 +315,33 @@ export async function updateBooking(
   return updated.length > 0;
 }
 
-// Deletes a booking, for any member. Returns true only when a row went, so repeating it is
-// harmless.
+// Deletes a booking, for any member. What was logged from it goes to the cost trash in the same
+// transaction, first, because deleting the booking clears the link. A trashed cost can be put
+// back, and it keeps its own "updated" time: trashing is not an edit. Returns true only when a
+// booking went, so repeating it is harmless.
 export async function deleteBooking(
   tripId: string,
   bookingId: string,
   userId: string,
 ): Promise<boolean> {
-  const deleted = await db
-    .delete(booking)
-    .where(
-      and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
-    )
-    .returning({ id: booking.id });
+  const [, deleted] = await db.batch([
+    db
+      .update(cost)
+      .set({ deletedAt: sql`now()`, deletedBy: userId, updatedAt: sql`${cost.updatedAt}` })
+      .where(
+        and(
+          eq(cost.bookingId, bookingId),
+          eq(cost.tripId, tripId),
+          isNull(cost.deletedAt),
+          isMemberOf(tripId, userId),
+        ),
+      ),
+    db
+      .delete(booking)
+      .where(
+        and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
+      )
+      .returning({ id: booking.id }),
+  ]);
   return deleted.length > 0;
 }
