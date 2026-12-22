@@ -35,6 +35,12 @@ async function DeleteBookingContent({ params }: { params: Params }) {
           <p className="text-muted">
             It leaves the Bookings tab and the schedule for everyone. This can&apos;t be undone.
           </p>
+          {booking.logged ? (
+            <p className="text-muted">
+              The cost logged from it moves to the trash and stops counting in balances. Anyone in the trip can put
+              the cost back.
+            </p>
+          ) : null}
           <div className="grid gap-3">
             <Link
               href={`/trips/${trip.id}/bookings#booking-${booking.id}`}

@@ -118,5 +118,6 @@ export async function deleteBookingAction(
   }
 
   refresh(tripId);
+  revalidatePath(`/trips/${tripId}/costs`); // what was logged from it is in the trash now
   redirect(listAddress(tripId));
 }

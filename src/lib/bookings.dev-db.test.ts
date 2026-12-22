@@ -298,13 +298,24 @@ describe("bookings privacy layer on the dev database", () => {
       await expect(bookings.getBookingForMember(tripA, bookingId, STRANGER)).resolves.toBeNull();
     });
 
-    it("keeps the cost, without its link, when the booking is deleted", async () => {
+    it("moves the cost to the trash when a member deletes the booking, and it can come back", async () => {
       const bookingId = (await bookings.createBooking(tripA, OWNER, stay))!;
       const costId = await logFrom(bookingId);
       expect((await costRow(costId)).bookingId).toBe(bookingId);
 
+      // A stranger deletes nothing, so the cost stays live.
+      await expect(bookings.deleteBooking(tripA, bookingId, OWNER_TWO)).resolves.toBe(false);
+      expect((await costRow(costId)).deletedAt).toBeNull();
+
       await expect(bookings.deleteBooking(tripA, bookingId, OWNER)).resolves.toBe(true);
-      expect(await costRow(costId)).toMatchObject({ amount: 520000, deletedAt: null, bookingId: null });
+      expect(await costRow(costId)).toMatchObject({
+        amount: 520000,
+        deletedAt: expect.any(Date),
+        deletedBy: OWNER,
+        bookingId: null,
+      });
+      await expect(costs.restoreCost(tripA, costId, OWNER)).resolves.toBe(true);
+      expect(await costRow(costId)).toMatchObject({ amount: 520000, deletedAt: null });
     });
 
     it("saves the cost with no link when the booking belongs to another trip", async () => {

@@ -16,8 +16,9 @@ import { wallClockToInstant } from "@/lib/zoned-time";
 // function checks that the person is a member of the trip inside the same database query, so
 // a stranger can never get a row or change one. Any member may add, edit or delete. Nothing
 // here ever returns an email address. Pages and actions must not query the booking table
-// any other way. The one exception to "only the booking table": loggedCosts below reads
-// `cost` and `trip_member` to show which bookings were logged as a paid cost.
+// any other way. Two exceptions to "only the booking table": loggedCosts below reads `cost` and
+// `trip_member` to show which bookings were logged as a paid cost, and deleteBooking moves those
+// costs to the trash.
 
 export type { BookingView } from "@/lib/booking-view";
 
@@ -313,18 +314,33 @@ export async function updateBooking(
   return updated.length > 0;
 }
 
-// Deletes a booking, for any member. Returns true only when a row went, so repeating it is
-// harmless.
+// Deletes a booking, for any member. What was logged from it goes to the cost trash in the same
+// transaction, first, because deleting the booking clears the link. A trashed cost can be put
+// back, and it keeps its own "updated" time: trashing is not an edit. Returns true only when a
+// booking went, so repeating it is harmless.
 export async function deleteBooking(
   tripId: string,
   bookingId: string,
   userId: string,
 ): Promise<boolean> {
-  const deleted = await db
-    .delete(booking)
-    .where(
-      and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
-    )
-    .returning({ id: booking.id });
+  const [, deleted] = await db.batch([
+    db
+      .update(cost)
+      .set({ deletedAt: sql`now()`, deletedBy: userId, updatedAt: sql`${cost.updatedAt}` })
+      .where(
+        and(
+          eq(cost.bookingId, bookingId),
+          eq(cost.tripId, tripId),
+          isNull(cost.deletedAt),
+          isMemberOf(tripId, userId),
+        ),
+      ),
+    db
+      .delete(booking)
+      .where(
+        and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
+      )
+      .returning({ id: booking.id }),
+  ]);
   return deleted.length > 0;
 }

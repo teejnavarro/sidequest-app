@@ -242,7 +242,8 @@ export const cost = pgTable(
     photoPath: text("photo_path"),
     photoBy: text("photo_by").references(() => user.id),
     photoAt: timestamp("photo_at"),
-    // The booking this cost was logged from (SQ-017), or null. Deleting the booking keeps the cost.
+    // The booking this cost was logged from (SQ-017), or null. Deleting the booking
+    // clears this and moves the cost to the trash (deleteBooking).
     bookingId: text("booking_id").references(() => booking.id, { onDelete: "set null" }),
   },
   (table) => [
