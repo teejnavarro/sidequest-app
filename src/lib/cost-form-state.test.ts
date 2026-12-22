@@ -455,6 +455,27 @@ describe("costValuesFromBooking", () => {
     });
   });
 
+  it("shortens a flight with the longest names so the cost form accepts it untouched", () => {
+    const longest: FlightView = {
+      ...flight,
+      airline: "A".repeat(60),
+      flightNumber: "ABC 123456",
+      from: { ...flight.from, code: null, label: "F".repeat(60) },
+      to: { ...flight.to, code: null, label: "T".repeat(60) },
+    };
+    const { description } = costValuesFromBooking(longest, { currency: "PHP", peopleCount: 4 });
+    expect(description).toBe(`Flight ${"F".repeat(60)} → ${"T".repeat(9)}…`);
+    expect(Array.from(description)).toHaveLength(80);
+    expect(checked({ description }).description).toBe(description);
+  });
+
+  it("drops the airline first when a flight's description is one character too long", () => {
+    const longAirline = { ...flight, airline: "A".repeat(55) };
+    expect(costValuesFromBooking(longAirline, { currency: "PHP", peopleCount: 4 }).description).toBe(
+      "Flight MNL → IAO, 5J 5291",
+    );
+  });
+
   it("fills a stay's name and Lodging, in whole amounts for a currency without decimals", () => {
     const inDong = { ...stay, pricePerPerson: 250000, priceCurrency: "VND" };
     expect(costValuesFromBooking(inDong, { currency: "VND", peopleCount: 1 })).toEqual({
