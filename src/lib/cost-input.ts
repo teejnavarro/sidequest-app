@@ -65,7 +65,7 @@ export type CostInputResult =
   | { ok: true; value: CostInput & { ownParts: Record<string, number> | null } }
   | { ok: false; errors: CostErrors };
 
-const DESCRIPTION_MAX = 80;
+export const DESCRIPTION_MAX = 80;
 const FIRST_DAY = "2000-01-01";
 const LAST_DAY = "2100-12-31";
 
