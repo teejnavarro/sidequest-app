@@ -209,19 +209,24 @@ export function BookingForm(props: BookingFormProps) {
           <Group title="The stay">
             {textField("name", "Name", { placeholder: "Lagoon View Cottages" })}
             <Field
-              id="address"
-              label="Address"
-              help="Paste it from the booking, so it can be shown to a driver."
-              error={errors.address}
+              id="link"
+              label="Google Maps link"
+              help="Share the place in Google Maps, then copy the link. It pins down the exact spot."
+              error={errors.link}
             >
-              <textarea
-                id="address"
-                name="address"
-                rows={2}
-                defaultValue={values.address}
-                aria-invalid={errors.address ? true : undefined}
-                aria-describedby={describedBy("address", errors.address, "help")}
-                className={`${inputClass} ${placeholder} min-h-20 resize-y py-3 ${focusRing}`}
+              <input
+                id="link"
+                name="link"
+                type="url"
+                inputMode="url"
+                defaultValue={values.link}
+                placeholder="Paste it from Google Maps"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={errors.link ? true : undefined}
+                aria-describedby={describedBy("link", errors.link, "help")}
+                className={`${inputClass} ${placeholder}`}
               />
             </Field>
           </Group>

@@ -3,6 +3,7 @@ import { OTHER_AIRPORT, airportByCode } from "@/lib/airports";
 import { COST_MAX } from "@/lib/idea-input";
 import { dayAfter, formatTripRange, isCalendarDay } from "@/lib/trip-dates";
 import { TIME_ZONES } from "@/lib/trip-options";
+import { readLink } from "@/lib/web-link";
 import { wallClockToInstant } from "@/lib/zoned-time";
 
 // What the booking form holds: everything is text.
@@ -20,7 +21,7 @@ export type BookingRaw = {
   startTime: string;
   endDay: string;
   endTime: string;
-  address: string;
+  link: string;
   reference: string;
   notes: string;
   pricePerPerson: string;
@@ -53,7 +54,7 @@ export type BookingInput =
       startTime: string;
       endTime: string;
     })
-  | (Common & { kind: "stay"; address: string | null });
+  | (Common & { kind: "stay"; link: string | null });
 
 export type BookingInputResult =
   | { ok: true; value: BookingInput }
@@ -61,7 +62,8 @@ export type BookingInputResult =
 
 const NAME_MAX = { flight: 60, stay: 80 };
 const AIRPORT_NAME_MAX = 60;
-const ADDRESS_MAX = 200;
+// Roomy: an old typed address becomes a search link, and accents grow a lot in a link.
+const LINK_MAX = 2000;
 const REFERENCE_MAX = 40;
 const NOTES_MAX = 300;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -143,10 +145,9 @@ export function validateBookingInput(
   }
 
   if (isStay) {
-    const address = multiline(text(raw.address));
-    if (address !== null && length(address) > ADDRESS_MAX) {
-      errors.address = `Keep it to ${ADDRESS_MAX} characters or fewer.`;
-    }
+    const linkBox = readLink(text(raw.link), LINK_MAX);
+    if ("error" in linkBox) errors.link = linkBox.error;
+    const link = "link" in linkBox ? linkBox.link : null;
     if (!errors.startDay && !errors.endDay && endDay <= startDay) {
       errors.endDay = "Check-out is before check-in.";
     }
@@ -156,7 +157,7 @@ export function validateBookingInput(
       value: {
         kind: "stay",
         name,
-        address,
+        link,
         startDay,
         startTime,
         endDay,

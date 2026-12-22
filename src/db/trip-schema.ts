@@ -408,7 +408,7 @@ export const booking = pgTable(
     // The landing day / check-out day, "YYYY-MM-DD".
     endDay: date("end_day", { mode: "string" }).notNull(),
     endTime: text("end_time"),
-    // Stay only.
+    // Stay only: the Google Maps link, or a typed address on older bookings (lib/web-link.ts).
     address: text("address"),
     reference: text("reference"),
     notes: text("notes"),

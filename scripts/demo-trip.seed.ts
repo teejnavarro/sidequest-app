@@ -246,7 +246,7 @@ describe("demo trip", () => {
       await bookings.createBooking(tripId, BEA, {
         kind: "stay",
         name: "Lagoon View Cottages",
-        address: "Tourism Rd, General Luna, Siargao",
+        link: "https://www.google.com/maps/search/?api=1&query=Tourism+Rd%2C+General+Luna%2C+Siargao",
         startDay: days[0]!,
         startTime: "14:00",
         endDay: days[4]!,

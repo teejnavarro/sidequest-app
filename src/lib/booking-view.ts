@@ -41,7 +41,8 @@ export type FlightView = Shared & {
 export type StayView = Shared & {
   kind: "stay";
   name: string;
-  address: string | null;
+  link: string | null; // opens the place, usually in Google Maps
+  address: string | null; // only on a booking saved before the link replaced it
   checkIn: { day: string; time: string | null };
   checkOut: { day: string; time: string | null };
   nights: number;

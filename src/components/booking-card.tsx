@@ -6,12 +6,12 @@ import {
   CaretRight,
   CheckCircle,
   Coins,
-  MapTrifold,
   PencilSimple,
   Receipt,
   Ticket,
 } from "@phosphor-icons/react/dist/ssr";
 import { CopyButton } from "@/components/copy-button";
+import { PlaceLink } from "@/components/place-link";
 import { cardClass, smallQuietButton } from "@/components/ui";
 import type { BookingView, FlightEnd } from "@/lib/booking-view";
 import { bookingTitle } from "@/lib/cost-form-state";
@@ -112,7 +112,7 @@ export function BookingCard({ view, tripId }: { view: BookingView; tripId: strin
       ? dayLabel(view.from.day)
       : `${dayLabel(view.from.day)} → ${dayLabel(view.to.day)}`
     : view.address;
-  const address = view.kind === "stay" ? view.address : null;
+  const link = view.kind === "stay" ? view.link : null;
 
   return (
     <section id={`booking-${view.id}`} aria-label={title} className={`${cardClass} scroll-mt-4 gap-3`}>
@@ -130,20 +130,7 @@ export function BookingCard({ view, tripId }: { view: BookingView; tripId: strin
 
       {view.kind === "flight" ? <RoutePanel view={view} /> : <StayPanel view={view} />}
 
-      {address ? (
-        <div className="flex flex-wrap gap-2">
-          <CopyButton text={address} label="address" />
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={smallQuietButton}
-          >
-            <MapTrifold size={18} weight="bold" aria-hidden="true" />
-            Open in Maps
-          </a>
-        </div>
-      ) : null}
+      {link ? <PlaceLink href={link} name={title} /> : null}
 
       {view.reference || view.pricePerPerson !== null ? (
         <div className="grid gap-1.5 text-sm">

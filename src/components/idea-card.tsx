@@ -1,26 +1,26 @@
 import Link from "next/link";
 import {
-  ArrowSquareOut,
   CalendarPlus,
   CaretDown,
   Check,
   Clock,
   Coins,
   MapPin,
-  MapTrifold,
   PencilSimple,
 } from "@phosphor-icons/react/dist/ssr";
 import { ApproveButton } from "@/components/approve-button";
 import { Face } from "@/components/face";
 import { IdeaTypeIcon } from "@/components/idea-type";
+import { PlaceLink } from "@/components/place-link";
 import { VoteButtons } from "@/components/vote-buttons";
 import { cardClass, focusRing, smallQuietButton, softTag } from "@/components/ui";
-import { durationLabel, formatCost, ideaTypeOf, linkLabel } from "@/lib/idea-options";
+import { durationLabel, formatCost, ideaTypeOf } from "@/lib/idea-options";
 import type { IdeaItem } from "@/lib/ideas";
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 
-// One idea. Notes, the link and Edit open inside the card, so the list stays short. Edit is
+// One idea. The map button and map are always in sight. Notes and Edit open inside the card, so the
+// list stays short. Edit is
 // only shown to the person who added the idea and to the trip owner; hiding it is a
 // courtesy, because the database decides who may really change an idea.
 export function IdeaCard({
@@ -33,8 +33,7 @@ export function IdeaCard({
   canChange: boolean;
 }) {
   const type = ideaTypeOf(idea.type);
-  const hasMore = Boolean(idea.notes || idea.link || canChange);
-  const onlyEdit = !idea.notes && !idea.link;
+  const hasMore = Boolean(idea.notes || canChange);
   const approved = idea.approvedAt !== null;
 
   return (
@@ -74,12 +73,14 @@ export function IdeaCard({
         </span>
       ) : null}
 
+      {idea.link ? <PlaceLink href={idea.link} name={idea.name} /> : null}
+
       {hasMore ? (
         <details className="group grid gap-3">
           <summary
             className={`inline-flex min-h-11 cursor-pointer list-none items-center gap-1 justify-self-start text-[13px] font-bold text-blue-text [&::-webkit-details-marker]:hidden ${focusRing}`}
           >
-            {onlyEdit ? "More" : "Notes and link"}
+            {idea.notes ? "Notes" : "More"}
             <CaretDown
               size={14}
               weight="bold"
@@ -89,21 +90,6 @@ export function IdeaCard({
           </summary>
           {idea.notes ? <p className="text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{idea.notes}</p> : null}
           <div className="flex flex-wrap gap-2">
-            {idea.link ? (
-              <a
-                href={idea.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={smallQuietButton}
-              >
-                {linkLabel(idea.link) === "Open in Google Maps" ? (
-                  <MapTrifold size={18} weight="bold" aria-hidden="true" />
-                ) : (
-                  <ArrowSquareOut size={18} weight="bold" aria-hidden="true" />
-                )}
-                {linkLabel(idea.link)}
-              </a>
-            ) : null}
             {canChange ? (
               <Link href={`/trips/${tripId}/ideas/${idea.id}/edit`} className={smallQuietButton}>
                 <PencilSimple size={18} weight="bold" aria-hidden="true" />

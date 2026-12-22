@@ -10,6 +10,7 @@ import type { BookingView, FlightEnd, LoggedCost } from "@/lib/booking-view";
 import { firstNameOf } from "@/lib/display-name";
 import { isMemberOf } from "@/lib/ideas";
 import { timeZonePlace } from "@/lib/trip-options";
+import { placeOf } from "@/lib/web-link";
 import { wallClockToInstant } from "@/lib/zoned-time";
 
 // The privacy layer for flight and stay bookings, next to schedule.ts. Same rules: every
@@ -103,7 +104,7 @@ function toView(row: Row, logged: LoggedCost | null): BookingView {
       ...shared,
       kind: "stay",
       name: row.name,
-      address: row.address,
+      ...placeOf(row.address),
       checkIn: { day: row.startDay, time: row.startTime },
       checkOut: { day: row.endDay, time: row.endTime },
       nights,
@@ -229,7 +230,7 @@ function fields(input: BookingInput) {
     startTime: input.startTime,
     endDay: input.endDay,
     endTime: input.endTime,
-    address: input.kind === "stay" ? input.address : null,
+    address: input.kind === "stay" ? input.link : null,
     reference: input.reference,
     notes: input.notes,
     pricePerPerson: input.pricePerPerson,

@@ -440,6 +440,7 @@ describe("costValuesFromBooking", () => {
     ...shared,
     kind: "stay",
     name: "Lagoon View Cottages",
+    link: null,
     address: null,
     checkIn: { day: "2027-05-08", time: null },
     checkOut: { day: "2027-05-11", time: null },
