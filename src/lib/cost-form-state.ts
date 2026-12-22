@@ -1,4 +1,4 @@
-import type { BookingView } from "@/lib/booking-view";
+import type { BookingView, FlightView } from "@/lib/booking-view";
 import type { CostDetails } from "@/lib/costs";
 import { DESCRIPTION_MAX, type CostErrors, type CostInput, type CostRaw } from "@/lib/cost-input";
 import { costCategoryOf } from "@/lib/cost-options";
@@ -297,17 +297,32 @@ export function bookingTitle(view: BookingView): string {
   return view.kind === "flight" ? `${view.airline} ${view.flightNumber}` : view.name;
 }
 
+// A flight's filled-in description, shortened only when the form would refuse it (SQ-038):
+// the airline goes first, then the end is cut. Counts code points, as cost-input.ts does.
+function flightDescription(view: FlightView): string {
+  const length = (value: string) => Array.from(value).length;
+  const route = `Flight ${view.from.label} → ${view.to.label}, `;
+  const full = route + bookingTitle(view);
+  if (length(full) <= DESCRIPTION_MAX) return full;
+  const short = route + view.flightNumber;
+  if (length(short) <= DESCRIPTION_MAX) return short;
+  let cut = "";
+  for (const { segment } of new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(short)) {
+    if (length(cut + segment) > DESCRIPTION_MAX - 1) break;
+    cut += segment;
+  }
+  return `${cut.trimEnd()}…`;
+}
+
 // What the Log a cost form starts with when it is opened from a booking (SQ-017). The amount
 // is the price per person times everyone in the trip, only when the price is in the trip's
-// currency; otherwise it stays empty for the person to type.
+// currency; otherwise it stays empty for the person to type. A long flight description is
+// shortened to fit the form.
 export function costValuesFromBooking(
   view: BookingView,
   options: { currency: string; peopleCount: number },
 ): { description: string; amount: string; category: string; help: string | null } {
-  const description =
-    view.kind === "flight"
-      ? `Flight ${view.from.label} → ${view.to.label}, ${bookingTitle(view)}`
-      : view.name;
+  const description = view.kind === "flight" ? flightDescription(view) : view.name;
   const category = view.kind === "flight" ? "transport" : "lodging";
   const { currency, peopleCount } = options;
   if (view.pricePerPerson === null || view.priceCurrency !== currency) {
