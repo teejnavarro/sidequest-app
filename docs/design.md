@@ -4,8 +4,8 @@ Direction and colors picked by the owner on 2026-11-02, refined on 2026-11-04. T
 every screen. The clickable reference is `assets/mockups/barkada.html` (sample data only).
 
 **Feel:** warm, friendly and ready to set off, like a group of friends planning a trip together. Money stays exact and
-easy to read, even though the look is playful. Phone first, with both light and dark mode
-following the phone's setting.
+easy to read, even though the look is playful. Phone first, with both light and dark mode,
+following the phone's setting unless the person picks one in the menu on My trips.
 
 ## Colors
 
@@ -61,9 +61,32 @@ Rules:
 - Corners: cards and sheets 20px, text boxes 12px, buttons, chips and tags fully round.
 - Tap targets are at least 44px tall. Main buttons are 48px.
 - Screens are one column: 480px wide at most on phones, 640px from 768px up, with a 16px side gutter.
-- Cards have a thin border and no shadow.
+- Cards have a thin border and no shadow. Only a schedule row being dragged has one.
 - Pressing a button or trip card shrinks it slightly (`scale(.98)`), turned off when the phone
-  asks for reduced motion. No other animation for now.
+  asks for reduced motion. The rest is under Motion.
+
+## Motion
+
+Motion answers a touch; nothing moves on its own. It is plain CSS and pointer events, no library
+(`globals.css`, "Craft motion"). With reduced motion on, every gesture still works and only the
+movement goes away. Every gesture also has a plain way to do the same thing.
+
+| Motion | Where | What it does |
+|---|---|---|
+| Pill glide | Trip tabs, the colors choice, the two-part rate switch | The soft blue pill slides to the chosen option |
+| Color swipe | Menu on My trips: Phone, Light, Dark | The new colors wipe across. The choice is kept on that phone only |
+| Menu from its button | Your face on My trips | Grows out of the face: Profile, Colors, Sign out |
+| Fan-out | Faces on the trip header (tap) and trip cards (press or hover) | The faces spread so each is seen in full |
+| Badge pop | Votes and "Copied" | The count pops after your own tap, never on opening the page |
+| Search expand | Ideas | The round button widens over the chips. Accents and capitals don't matter |
+| Swipe actions | Cost rows | Swipe left for Edit and Delete, which open the usual pages |
+| Bottom sheet | Cost review | Springs up; pull the handle down, tap outside or "Change something" to go back |
+| Drag lift | Schedule rows, by the grip | Moves the item to another day and keeps its time |
+| Hold to confirm | Deleting a trip, account, booking, cost, idea, schedule item, payment or payment details | A finger or mouse holds for about a second. A keyboard or screen reader presses once |
+
+Every Delete button is held, a cost's too, though a cost can come back from the trash. Leaving a trip and removing a person are normal taps.
+Booking rows on the schedule have no grip: their day comes from the booking's dates. Deleting a booking
+moves the cost logged from it to the trash, and the page says so first.
 
 ## Parts
 
@@ -78,7 +101,7 @@ Rules:
   person's color stays the same everywhere.
 - **Invite and join:** the invite page is a card with the link, Share link (main button, only where the phone can share) and Copy link, then a Who's in list. The join page is one card: trip name, "Trip owner", and one main button (Continue with Google, then Join trip).
 - **Face stack:** overlapping photo or initials circles, at most five and then a "+n" circle. Used on the landing page, My trips cards (about 32px), the trip header and the join page. Before sign-in the circles on the join page are decoration only, with no names or alt text.
-- **Ideas:** filter chips on top (All with the total, then only the types in use with counts; the chosen one is soft blue), then one card per idea: name, a soft blue type tag with its icon, a meta row (clock and duration, coins and "about ₱120 each", pin and area) and a small face with "Added by <first name>". "Notes and link" opens inside the card with the notes, the link button and Edit idea. One main button, "Add an idea". The idea form is grouped as the idea, Type and How long as round radio choices, then an Optional group.
+- **Ideas:** filter chips on top (All with the total, then only the types in use with counts; the chosen one is soft blue), then one card per idea: name, a soft blue type tag with its icon, a meta row (clock and duration, coins and "about ₱120 each", pin and area) and a small face with "Added by <first name>". The link button ("Open in Google Maps", or "Open link" for another site) is always in sight, with a small map of the place under it (192px tall, 14px corners, loads when nearly on screen; left out when the link names no one place). "Notes" opens inside the card with the notes and Edit idea ("More" when there is only Edit). One main button, "Add an idea". The idea form is grouped as the idea, Type and How long as round radio choices, then an Optional group.
 - **Votes and approval:** under each idea, a thumbs-up and a thumbs-down button (Phosphor, bold; filled when it is your vote) with their counts, at least 44px tall. Your own vote is soft blue; the others are `chip`. Counts show, never who voted. Tapping your current vote takes it back and the other thumb switches it. The count changes at once and the card stays put until the tab is opened again. On the right is a quiet "Approve" button, or "Move back" on an approved idea.
 - **Approved ideas:** a second list at the top of the Ideas tab titled "Approved, not yet scheduled" with its count, above "Ideas" with its count and "most liked first". Approved cards have a `blue-text` border and a tag "Approved by <first name>" with a check, in `blue-text` with `card` colored text so it reads in light and dark. Type filters apply to both lists, and a list with nothing in it is left out. Voting continues on approved ideas. Scheduled ideas leave the Ideas tab; when every idea is on the schedule, the empty card says "Every idea is on the schedule." with the Add an idea button, and "No ideas yet" stays for a trip with no ideas at all.
 - **Schedule:** one card per trip day: the date ("Sat, May 8") in the display font with a muted "Day 1" on the right, then one row per item. A row has the "when" in `blue-text` (bold, `tabular-nums`: Full day, Morning, 19:30), the name, and a small muted line: a lightbulb and "From ideas" for an idea item or the notes for a new one, then "Last changed by <first name>". The whole row taps to Move item (at least 44px). Empty days say "Nothing planned yet." Today's card has a `blue-text` 2px edge and a soft blue "Today" tag in place of "Day N", and the tab scrolls to it. Items outside the trip dates collect in a last card, "Needs a new day". One main button, "Add to schedule".
@@ -236,12 +259,12 @@ Reference: `.lavish/bookings-alignment.html` (in the `feature/bookings` worktree
 
 - **Bookings tab:** one card per booking in time order (flight out, stay, flight home), then the one main button "Add a booking" (`Plus`). Each card has `id="booking-<id>"` so other screens can link to it.
 - **Flight card:** a 40px `blue-soft` circle with `AirplaneTilt`, the airline and flight number ("Cebu Pacific 5J 5741", display font, wraps) and a muted day ("Sat, May 8", or "Fri, May 7 → Sat, May 8"). Under it a `chip` route panel (14px corners): the leaving code (24px display), time (17px bold, lined-up digits) and "Manila time" (12px muted) on the left; in the middle the flight length ("2h 40m") over a dashed `blue-text` line with a `pin` plane; the landing end on the right, right-aligned, with a small `blue-text` "+1" when it lands on a later day. Then "Booking ref **QX7RTA**" with a small Copy button, "About **₱4,800** each", muted notes and "Last changed by <first>", and a quiet full-width "Edit booking" pill. Missing parts are left out.
-- **Stay card:** `Bed` circle, the name and a muted address line. A `chip` panel with "Check-in" / "Check-out" over "Sat, May 8 · 14:00" (the day alone when there is no time) and "4 nights" in `blue-text`. "Copy address" and "Open in Maps" (a plain Google Maps search link, new tab) as small quiet buttons, then the same reference, price, notes and Edit as a flight.
+- **Stay card:** `Bed` circle, the name (and a muted address line only on bookings saved with a typed address). A `chip` panel with "Check-in" / "Check-out" over "Sat, May 8 · 14:00" (the day alone when there is no time) and "4 nights" in `blue-text`. The same "Open in Google Maps" small quiet button as an idea card and small map (new tab; "Open link" and no map for another site), then the same reference, price, notes and Edit as a flight.
 - **Times:** a flight time always says whose clock it is: "<city> time" for an airport from the list ("Manila time", "Ho Chi Minh City time"), and "<country> time" for "Other airport". Stay times use the trip's clock.
 - **Empty tab:** a card with the plane circle, "No bookings yet", "Flights and stays, so no one digs through the group chat at the airport." and muted "Add one and it shows up on the right day of the schedule.", then Add a booking.
-- **Add a booking:** a task page (short band, back "Bookings", no tab bar). The round two-part switch "Flight" / "Stay" at the top. Flight groups: "The flight" (Airline, Flight number), "Leaving" (From, a list of airports by country plus "Other airport", which adds "Airport name" and "Its time zone"; Day; "Time (Manila time)"), "Arriving" (the same), help "Type the times as they're printed on the ticket." Stay groups: "The stay" (Name; Address, help "Paste it from the booking, so it can be shown to a driver."), "When" (check-in day and "Time (optional)", check-out day and "Time (optional)"), help "Times are <place> time, the trip's clock." Then "Optional": Booking reference, Price per person (help on flights "For the trip estimate. Logging what was paid is still done in Costs."), Notes. One amber "Save booking". Errors include "It lands before it leaves. Check the times and days." and "Check-out is before check-in."
+- **Add a booking:** a task page (short band, back "Bookings", no tab bar). The round two-part switch "Flight" / "Stay" at the top. Flight groups: "The flight" (Airline, Flight number), "Leaving" (From, a list of airports by country plus "Other airport", which adds "Airport name" and "Its time zone"; Day; "Time (Manila time)"), "Arriving" (the same), help "Type the times as they're printed on the ticket." Stay groups: "The stay" (Name; Google Maps link, the same box and help as the idea form), "When" (check-in day and "Time (optional)", check-out day and "Time (optional)"), help "Times are <place> time, the trip's clock." Then "Optional": Booking reference, Price per person (help on flights "For the trip estimate. Logging what was paid is still done in Costs."), Notes. One amber "Save booking". Errors include "It lands before it leaves. Check the times and days." and "Check-out is before check-in."
 - **Edit booking:** the same form without the switch, and a red "Delete booking" text link. **Delete booking:** "Delete <booking>?", muted "It leaves the Bookings tab and the schedule for everyone. This can't be undone.", amber "Keep booking", red "Delete booking".
-- **On the schedule:** bookings are placed by themselves on trip days only (never in "Needs a new day"). A booking row uses the normal row layout inside a `blue-soft` fill (12px corners), with an `AirplaneTilt` or `Bed` icon starting the muted line: "08:15 · Flight to Ho Chi Minh City · 5J 5741 · leaves 08:15 Manila time, lands 09:55 Ho Chi Minh City time"; "Land in Tokyo" on the landing day of an overnight flight; "Check in at <name>" / "Check out of <name>" with the address, and "Check-in" / "Check-out" in the when column when no time was given. Tapping a booking row opens the Bookings tab at that booking. A day with only bookings no longer says "Nothing planned yet".
+- **On the schedule:** bookings are placed by themselves on trip days only (never in "Needs a new day"). A booking row uses the normal row layout inside a `blue-soft` fill (12px corners), with an `AirplaneTilt` or `Bed` icon starting the muted line: "08:15 · Flight to Ho Chi Minh City · 5J 5741 · leaves 08:15 Manila time, lands 09:55 Ho Chi Minh City time"; "Land in Tokyo" on the landing day of an overnight flight; "Check in at <name>" / "Check out of <name>" (never the raw link), and "Check-in" / "Check-out" in the when column when no time was given. Tapping a booking row opens the Bookings tab at that booking. A day with only bookings no longer says "Nothing planned yet".
 
 ## Trip estimate and log a booking as paid (SQ-012, SQ-017, owner-approved in Lavish 2026-12-07)
 

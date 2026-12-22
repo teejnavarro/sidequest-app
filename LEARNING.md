@@ -975,3 +975,41 @@ data is written, so no path around it exists.
 - Open a trip's Bookings tab: the blue card shows the per-person estimate and matches your own sum.
 - Log a priced flight, save, and see "Logged in Costs" on it.
 - Trash that cost and see the button return; restore it and see it logged again.
+
+## Chapter 20: Motion that answers your finger
+
+### The problem
+
+Things in the app used to appear and disappear at once. Nothing showed where a menu came from, or that
+a row could be moved. Motion can explain that, as long as it never gets in the way.
+
+### Springs without a library
+
+A spring goes slightly past its target and settles, like a door on a soft hinge. Many apps download a
+library for this. Browsers can now do it themselves: we describe the curve once in `globals.css` and
+every pill, sheet and menu uses it. Less to download matters on a weak signal.
+
+### The finger is in charge
+
+During a drag or swipe, the row simply follows your finger. Only when you let go does the app decide:
+open or closed, this day or that one. Those decisions are small plain functions in
+`src/lib/gestures.ts`, kept apart from the screen so tests can check them.
+
+### Dragging asks the server too
+
+Dropping an item on Sunday is a request, not a fact. The server checks again that you are in the trip
+and that Sunday is one of its days. If the save fails, the row goes back and says so.
+
+### Remembering dark mode without a flash
+
+The light or dark choice is saved on your phone, which the server can't see. If the page waited for the
+app to start, you'd see a white flash first. So a tiny script at the top of the page reads the choice
+before anything is drawn.
+
+### Your action items
+
+- On your phone, open a trip and tap between the tabs, then tap the faces.
+- On My trips, tap your face and switch between Light and Dark.
+- Drag a schedule item by its dots to another day, then refresh: it should still be there.
+- Swipe a cost to the left, and search Ideas without typing accents.
+- Turn on "reduce motion" in your phone's settings and check that everything still works.
