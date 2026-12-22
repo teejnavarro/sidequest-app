@@ -1,6 +1,6 @@
 import type { BookingView } from "@/lib/booking-view";
 import type { CostDetails } from "@/lib/costs";
-import type { CostErrors, CostInput, CostRaw } from "@/lib/cost-input";
+import { DESCRIPTION_MAX, type CostErrors, type CostInput, type CostRaw } from "@/lib/cost-input";
 import { costCategoryOf } from "@/lib/cost-options";
 import { firstNameOf } from "@/lib/display-name";
 import { formatCost } from "@/lib/idea-options";
