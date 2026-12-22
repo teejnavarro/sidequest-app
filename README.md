@@ -127,3 +127,4 @@ Production address: https://sidequest-app-rho.vercel.app/ (updates on every merg
 - 2026-12-07 - SQ-012 + SQ-017 plan approved (trip cost estimate, log a booking as a paid cost): spec and plan in .gsd/bookings-costs, design in Lavish 2026-12-07, single PR, migration 0014.
 - 2026-12-22 - SQ-012 + SQ-017 merged as PR #27 (trip cost estimate, log a booking as a paid cost, migration 0014).
 - 2026-12-22 - SQ-038 plan approved (shorten a long flight description when logging it as a cost): spec and plan in .gsd/flight-cost-description, approved in chat (Lavish waived, text only), single PR, no migration.
+- 2026-12-22 - SQ-038 PR #28 opened (shorten a long flight description when logging it as a cost). No migration.
