@@ -5,12 +5,13 @@ import {
   removeScheduleItemAction,
   type RemoveScheduleItemState,
 } from "@/app/trips/[tripId]/schedule/actions";
-import { dangerButton, errorClass, quietButton } from "@/components/ui";
+import { HoldButton } from "@/components/hold-button";
+import { errorClass, quietButton } from "@/components/ui";
 
 const initialState: RemoveScheduleItemState = {};
 
 // A button that takes one schedule item off the schedule: "Back to approved ideas" for an
-// idea (quiet) or "Delete item" for something new (red). The server decides who may do it.
+// idea (quiet) or "Delete item" for something new (red, press and hold). The server decides who may do it.
 export function RemoveItemForm({
   tripId,
   itemId,
@@ -30,9 +31,13 @@ export function RemoveItemForm({
     <form action={formAction} className="grid gap-3">
       <input type="hidden" name="tripId" value={tripId} />
       <input type="hidden" name="itemId" value={itemId} />
-      <button type="submit" disabled={pending} className={`${danger ? dangerButton : quietButton} w-full`}>
-        {pending ? pendingLabel : label}
-      </button>
+      {danger ? (
+        <HoldButton label={label} pendingLabel={pendingLabel} pending={pending} />
+      ) : (
+        <button type="submit" disabled={pending} className={`${quietButton} w-full`}>
+          {pending ? pendingLabel : label}
+        </button>
+      )}
       <p role="alert" className={`${errorClass} empty:hidden`}>
         {state.error}
       </p>

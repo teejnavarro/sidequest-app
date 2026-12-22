@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { deleteTripAction, type DeleteTripState } from "@/app/trips/actions";
-import { dangerButton, errorClass } from "@/components/ui";
+import { HoldButton } from "@/components/hold-button";
+import { errorClass } from "@/components/ui";
 
 const initialState: DeleteTripState = {};
 
@@ -12,9 +13,7 @@ export function DeleteForm({ tripId }: { tripId: string }) {
   return (
     <form action={formAction} className="grid gap-3">
       <input type="hidden" name="tripId" value={tripId} />
-      <button type="submit" disabled={pending} className={`${dangerButton} w-full`}>
-        {pending ? "Deleting…" : "Delete trip"}
-      </button>
+      <HoldButton label="Delete trip" pendingLabel="Deleting…" pending={pending} />
       <p role="alert" className={`${errorClass} empty:hidden`}>
         {state.error}
       </p>

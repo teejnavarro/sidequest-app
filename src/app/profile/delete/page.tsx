@@ -111,6 +111,7 @@ function Confirm({ check }: { check: DeletionCheck }) {
           label="Delete my account"
           pendingLabel="Deleting…"
           tone="danger"
+          hold
         />
       </div>
     </section>

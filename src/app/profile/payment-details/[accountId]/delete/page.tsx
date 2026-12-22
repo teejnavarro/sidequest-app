@@ -32,6 +32,7 @@ async function DeletePaymentDetailsContent({ params }: { params: Promise<{ accou
           label="Delete details"
           pendingLabel="Deleting…"
           tone="danger"
+          hold
         />
       </div>
     </section>
