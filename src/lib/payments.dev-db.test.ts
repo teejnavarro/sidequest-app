@@ -703,4 +703,139 @@ describe("payments on the dev database", () => {
       expect(deleteImages).toHaveBeenCalledTimes(1);
     }, 30000);
   });
+
+  // Last in the file: these trips are more trips shared by OWNER and MEMBER, and tests above need
+  // them to share none after one of them leaves.
+  describe("My trips after paybacks", () => {
+    it("shows the payer and the receiver the same balance on My trips as on Balances after paybacks", async () => {
+      const costs = await import("./costs");
+      const money = await import("./money");
+      const tripM = await trips.createTrip(OWNER, { ...tripInput, name: "Payback trip" });
+      await trips.joinTripByInviteCode((await trips.getInviteCodeForMember(tripM, OWNER))!, MEMBER);
+      const people = await trips.listTripMembers(tripM, OWNER);
+      const owner = people.find((p) => p.name === "Maya Test")!.spotId;
+      const member = people.find((p) => p.name === "Ada Test")!.spotId;
+      const pid = (name: string) => `${ID_PREFIX}p-mine-${name}-${RUN}`;
+      const payBack = (name: string, amount: number) =>
+        payments.recordPayment({
+          tripId: tripM,
+          paymentId: pid(name),
+          fromSpot: member,
+          toSpot: owner,
+          amount,
+          method: "gcash",
+          receiptPath: null,
+          userId: MEMBER,
+        });
+      const seenBy = async (viewer: string) => ({
+        myTrips: (await trips.listMyTrips(viewer)).find((row) => row.id === tripM)?.myBalance,
+        balances: (await costs.getBalancesForMember(tripM, viewer)).people.find((p) => p.isYou)?.net,
+      });
+      const seen = async () => ({ receiver: await seenBy(OWNER), payer: await seenBy(MEMBER) });
+      const both = (net: number) => ({ myTrips: net, balances: net });
+
+      // OWNER paid 60,000 centavos for the two of them, so MEMBER owes 30,000.
+      await costs.createCost(tripM, OWNER, `${ID_PREFIX}c-mine-${RUN}`, {
+        description: "Dinner",
+        amount: 60000,
+        paidBy: owner,
+        category: "food",
+        spentOn: "2027-03-12",
+        shares: money.splitEqually(60000, [owner, member], owner).map((share) => ({ ...share, originalAmount: null })),
+        money: { kind: "trip" as const },
+      });
+      const beforePayback = await seen();
+
+      await dbModule.db.insert(schema.payment).values({
+        id: pid("usd"),
+        tripId: tripM,
+        fromSpot: member,
+        toSpot: owner,
+        amount: 99999,
+        currency: "USD",
+        method: "bank",
+        createdBy: MEMBER,
+      });
+      const afterOtherCurrency = await seen();
+
+      expect(await payBack("part", 10000)).toBe("ok");
+      const afterPart = await seen();
+      expect(await payBack("rest", 20000)).toBe("ok");
+      const afterFull = await seen();
+      expect(await payments.deletePayment(tripM, pid("rest"), MEMBER)).toEqual({ receiptPath: null });
+      const afterDelete = await seen();
+
+      // Compared together, so a failure shows every step that is wrong.
+      expect({ beforePayback, afterOtherCurrency, afterPart, afterFull, afterDelete }).toEqual({
+        beforePayback: { receiver: both(30000), payer: both(-30000) },
+        afterOtherCurrency: { receiver: both(30000), payer: both(-30000) },
+        afterPart: { receiver: both(20000), payer: both(-20000) },
+        afterFull: { receiver: both(0), payer: both(0) },
+        afterDelete: { receiver: both(20000), payer: both(-20000) },
+      });
+    }, 60_000);
+
+    it("shows no balance on My trips once no cost counts, even with a payback left", async () => {
+      const costs = await import("./costs");
+      const money = await import("./money");
+      const tripN = await trips.createTrip(OWNER, { ...tripInput, name: "Nothing counted trip" });
+      await trips.joinTripByInviteCode((await trips.getInviteCodeForMember(tripN, OWNER))!, MEMBER);
+      const people = await trips.listTripMembers(tripN, OWNER);
+      const owner = people.find((p) => p.name === "Maya Test")!.spotId;
+      const member = people.find((p) => p.name === "Ada Test")!.spotId;
+      const cid = (name: string) => `${ID_PREFIX}c-none-${name}-${RUN}`;
+      const seen = async () => {
+        const balanceFor = async (viewer: string) =>
+          (await trips.listMyTrips(viewer)).find((row) => row.id === tripN)?.myBalance;
+        return { receiver: await balanceFor(OWNER), payer: await balanceFor(MEMBER) };
+      };
+
+      await costs.createCost(tripN, OWNER, cid("php"), {
+        description: "Dinner",
+        amount: 60000,
+        paidBy: owner,
+        category: "food",
+        spentOn: "2027-03-12",
+        shares: money.splitEqually(60000, [owner, member], owner).map((share) => ({ ...share, originalAmount: null })),
+        money: { kind: "trip" as const },
+      });
+      // A live cost in another currency stays in the trip throughout and never counts.
+      await dbModule.db.insert(schema.cost).values({
+        id: cid("usd"),
+        tripId: tripN,
+        description: "Museum",
+        amount: 50000,
+        currency: "USD",
+        paidBy: member,
+        spentOn: "2027-03-12",
+        createdBy: MEMBER,
+        updatedBy: MEMBER,
+      });
+      await dbModule.db.insert(schema.costShare).values([
+        { costId: cid("usd"), spotId: owner, amount: 25000 },
+        { costId: cid("usd"), spotId: member, amount: 25000 },
+      ]);
+      expect(
+        await payments.recordPayment({
+          tripId: tripN,
+          paymentId: `${ID_PREFIX}p-none-${RUN}`,
+          fromSpot: member,
+          toSpot: owner,
+          amount: 10000,
+          method: "gcash",
+          receiptPath: null,
+          userId: MEMBER,
+        }),
+      ).toBe("ok");
+      const whileCounted = await seen();
+
+      expect(await costs.deleteCost(tripN, cid("php"), OWNER)).toBe(true);
+      const afterTrash = await seen();
+
+      expect({ whileCounted, afterTrash }).toEqual({
+        whileCounted: { receiver: 20000, payer: -20000 },
+        afterTrash: { receiver: null, payer: null },
+      });
+    }, 60_000);
+  });
 });

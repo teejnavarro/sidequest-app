@@ -73,8 +73,9 @@ export type TripDetails = TripSummary & {
 
 export type TripListItem = TripSummary & {
   members: TripMemberSummary[];
-  // The viewer's own paid minus share in this trip's currency (> 0 owed, < 0 owes), or null
-  // when the trip has no costs yet. Never added across trips.
+  // The viewer's own paid minus share, plus paybacks sent, minus paybacks received, in this
+  // trip's currency (> 0 owed, < 0 owes), or null when the trip has no costs yet. Never added
+  // across trips.
   myBalance: number | null;
 };
 
@@ -91,7 +92,7 @@ export async function listMyTrips(userId: string): Promise<TripListItem[]> {
       timeZone: trip.timeZone,
       currency: trip.currency,
       destination: trip.destination,
-      myBalance: sql<number | null>`case when exists (select 1 from ${cost} where ${cost.tripId} = ${trip.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) then (select coalesce(sum(${cost.amount}), 0) from ${cost} where ${cost.paidBy} = ${tripMember.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) - (select coalesce(sum(${costShare.amount}), 0) from ${costShare} inner join ${cost} on ${cost.id} = ${costShare.costId} where ${costShare.spotId} = ${tripMember.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) else null end`.mapWith(
+      myBalance: sql<number | null>`case when exists (select 1 from ${cost} where ${cost.tripId} = ${trip.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) then (select coalesce(sum(${cost.amount}), 0) from ${cost} where ${cost.paidBy} = ${tripMember.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) - (select coalesce(sum(${costShare.amount}), 0) from ${costShare} inner join ${cost} on ${cost.id} = ${costShare.costId} where ${costShare.spotId} = ${tripMember.id} and ${cost.currency} = ${trip.currency} and ${cost.deletedAt} is null) + (select coalesce(sum(${payment.amount}), 0) from ${payment} where ${payment.fromSpot} = ${tripMember.id} and ${payment.currency} = ${trip.currency}) - (select coalesce(sum(${payment.amount}), 0) from ${payment} where ${payment.toSpot} = ${tripMember.id} and ${payment.currency} = ${trip.currency}) else null end`.mapWith(
         (value) => (value === null || value === undefined ? null : Number(value)),
       ),
     })
