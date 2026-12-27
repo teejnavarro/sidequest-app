@@ -704,7 +704,7 @@ describe("payments on the dev database", () => {
     }, 30000);
   });
 
-  // Last in the file: this trip is one more trip shared by OWNER and MEMBER, and tests above need
+  // Last in the file: these trips are more trips shared by OWNER and MEMBER, and tests above need
   // them to share none after one of them leaves.
   describe("My trips after paybacks", () => {
     it("shows the payer and the receiver the same balance on My trips as on Balances after paybacks", async () => {
@@ -772,6 +772,69 @@ describe("payments on the dev database", () => {
         afterPart: { receiver: both(20000), payer: both(-20000) },
         afterFull: { receiver: both(0), payer: both(0) },
         afterDelete: { receiver: both(20000), payer: both(-20000) },
+      });
+    }, 60_000);
+
+    it("shows no balance on My trips once no cost counts, even with a payback left", async () => {
+      const costs = await import("./costs");
+      const money = await import("./money");
+      const tripN = await trips.createTrip(OWNER, { ...tripInput, name: "Nothing counted trip" });
+      await trips.joinTripByInviteCode((await trips.getInviteCodeForMember(tripN, OWNER))!, MEMBER);
+      const people = await trips.listTripMembers(tripN, OWNER);
+      const owner = people.find((p) => p.name === "Maya Test")!.spotId;
+      const member = people.find((p) => p.name === "Ada Test")!.spotId;
+      const cid = (name: string) => `${ID_PREFIX}c-none-${name}-${RUN}`;
+      const seen = async () => {
+        const balanceFor = async (viewer: string) =>
+          (await trips.listMyTrips(viewer)).find((row) => row.id === tripN)?.myBalance;
+        return { receiver: await balanceFor(OWNER), payer: await balanceFor(MEMBER) };
+      };
+
+      await costs.createCost(tripN, OWNER, cid("php"), {
+        description: "Dinner",
+        amount: 60000,
+        paidBy: owner,
+        category: "food",
+        spentOn: "2027-03-12",
+        shares: money.splitEqually(60000, [owner, member], owner).map((share) => ({ ...share, originalAmount: null })),
+        money: { kind: "trip" as const },
+      });
+      // A live cost in another currency stays in the trip throughout and never counts.
+      await dbModule.db.insert(schema.cost).values({
+        id: cid("usd"),
+        tripId: tripN,
+        description: "Museum",
+        amount: 50000,
+        currency: "USD",
+        paidBy: member,
+        spentOn: "2027-03-12",
+        createdBy: MEMBER,
+        updatedBy: MEMBER,
+      });
+      await dbModule.db.insert(schema.costShare).values([
+        { costId: cid("usd"), spotId: owner, amount: 25000 },
+        { costId: cid("usd"), spotId: member, amount: 25000 },
+      ]);
+      expect(
+        await payments.recordPayment({
+          tripId: tripN,
+          paymentId: `${ID_PREFIX}p-none-${RUN}`,
+          fromSpot: member,
+          toSpot: owner,
+          amount: 10000,
+          method: "gcash",
+          receiptPath: null,
+          userId: MEMBER,
+        }),
+      ).toBe("ok");
+      const whileCounted = await seen();
+
+      expect(await costs.deleteCost(tripN, cid("php"), OWNER)).toBe(true);
+      const afterTrash = await seen();
+
+      expect({ whileCounted, afterTrash }).toEqual({
+        whileCounted: { receiver: 20000, payer: -20000 },
+        afterTrash: { receiver: null, payer: null },
       });
     }, 60_000);
   });
