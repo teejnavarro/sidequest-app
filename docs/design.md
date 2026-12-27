@@ -108,7 +108,7 @@ moves the cost logged from it to the trash, and the page says so first.
 - **Schedule chips:** Add to schedule and Move item pick the day ("Sat 8") and the "when" (Full day, Morning, Afternoon, Evening, Exact time) with the same round radio chips as the idea form. The time box appears only when Exact time is chosen and is labelled with the place's clock, "Time (Vietnam time)". Approved ideas are picked from a list of rows (type icon and name; the chosen one has a `blue-text` edge and a soft blue fill). A round two-part switch on Add chooses "Approved idea" or "Something new". It opens on "Approved idea" when there is one to pick (or the address asks for it), and on "Something new" otherwise.
 - **Review step:** a sheet from the bottom with a plain sentence ("Bea paid ₱3,000, split 4
   ways = ₱750 each.") plus Go back and Save.
-- **Forms:** the label sits above the box, help text below it, errors below that in `owe`.
+- **Forms:** the label sits above the box, help text below it, errors below that in `owe`. When two boxes sit side by side, an error under one never moves or stretches the other.
 - **Empty screens:** say what to do next and include the button for it.
 - **Loading:** grey shapes the size of the coming content, not spinners.
 - **One main button per screen.** Everything else uses `chip`.

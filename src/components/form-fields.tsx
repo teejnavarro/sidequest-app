@@ -1,6 +1,6 @@
 import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 import { IdeaTypeIcon } from "@/components/idea-type";
-import { errorClass, helpClass, labelClass } from "@/components/ui";
+import { errorClass, fieldClass, helpClass, labelClass } from "@/components/ui";
 
 // Small form pieces shared by the idea, schedule, trip and booking forms.
 
@@ -22,7 +22,7 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className={fieldClass}>
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
