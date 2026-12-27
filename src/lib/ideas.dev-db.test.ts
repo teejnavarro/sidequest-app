@@ -59,6 +59,7 @@ describe("ideas privacy layer on the dev database", () => {
   let dbModule: typeof import("./db");
   let trips: typeof import("./trips");
   let ideas: typeof import("./ideas");
+  let schedule: typeof import("./schedule");
   let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
   let orm: typeof import("drizzle-orm");
   let tripA: string; // owned by OWNER; ADDER and OTHER are members
@@ -82,6 +83,7 @@ describe("ideas privacy layer on the dev database", () => {
     dbModule = await import("./db");
     trips = await import("./trips");
     ideas = await import("./ideas");
+    schedule = await import("./schedule");
     schema = {
       ...(await import("@/db/trip-schema")),
       ...(await import("@/db/auth-schema")),
@@ -367,5 +369,49 @@ describe("ideas privacy layer on the dev database", () => {
     const name = "Bánh mì 🥖 Huỳnh Hoa — “No. 1”";
     const id = (await ideas.createIdea(tripA, OWNER, { ...ideaInput, name }))!;
     expect((await ideas.getIdeaForMember(tripA, id, OWNER))?.name).toBe(name);
+  });
+
+  it("names every idea for the similar-idea hint, scheduled ones with their day, newest first", async () => {
+    const trip = await trips.createTrip(OWNER, { ...tripInput, name: "Hint trip" });
+    await dbModule.db.insert(schema.tripMember).values({ tripId: trip, userId: ADDER });
+    const make = async (userId: string, name: string, type: string) => {
+      const id = (await ideas.createIdea(trip, userId, { ...ideaInput, name, type }))!;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      return id;
+    };
+    const oldest = await make(OWNER, "Phở Hòa", "food");
+    const scheduled = await make(ADDER, "Củ Chi tunnels", "sightseeing");
+    const newest = await make(ADDER, "Chợ Bến Thành", "shopping");
+    await expect(ideas.approveIdea(trip, scheduled, OWNER)).resolves.toBe(true);
+    await expect(
+      schedule.addIdeaToSchedule(trip, OWNER, {
+        kind: "idea",
+        ideaId: scheduled,
+        day: "2027-03-13",
+        slot: "morning",
+        time: null,
+      }),
+    ).resolves.toEqual(expect.any(String));
+
+    // Exact rows: first names only, and nothing else about the idea or the person.
+    expect(await ideas.listIdeaNamesForMember?.(trip, OWNER)).toEqual([
+      { id: newest, name: "Chợ Bến Thành", type: "shopping", addedBy: "Ben", day: null },
+      { id: scheduled, name: "Củ Chi tunnels", type: "sightseeing", addedBy: "Ben", day: "2027-03-13" },
+      { id: oldest, name: "Phở Hòa", type: "food", addedBy: "Maya", day: null },
+    ]);
+  });
+
+  it("gives the similar-idea hint no names for a stranger or someone who left the trip", async () => {
+    const trip = await trips.createTrip(OWNER, { ...tripInput, name: "Hint privacy trip" });
+    await dbModule.db.insert(schema.tripMember).values({ tripId: trip, userId: OTHER });
+    const id = (await ideas.createIdea(trip, OTHER, ideaInput))!;
+    const names = [{ id, name: "Chợ Bến Thành", type: "sightseeing", addedBy: "Lia", day: null }];
+
+    expect(await ideas.listIdeaNamesForMember?.(trip, OTHER)).toEqual(names);
+    await expect(trips.leaveTrip(trip, OTHER)).resolves.toBe("ok");
+    expect(await ideas.listIdeaNamesForMember?.(trip, OTHER)).toEqual([]);
+    expect(await ideas.listIdeaNamesForMember?.(trip, STRANGER)).toEqual([]);
+    // Those who stay still get them, the leaver's idea included.
+    expect(await ideas.listIdeaNamesForMember?.(trip, OWNER)).toEqual(names);
   });
 });
