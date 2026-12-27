@@ -39,6 +39,10 @@ describe("similarIdeas", () => {
     });
   });
 
+  it("finds a long word with two letters wrong", () => {
+    expect(find("tunells")).toEqual({ top: [idea("Củ Chi tunnels")], more: 0 });
+  });
+
   it("finds a place while its last word is only half typed", () => {
     expect(find("ben tha")).toEqual({
       top: [idea("Chợ Bến Thành"), idea("Bến Thành night market"), idea("Bến Thành food street")],
@@ -53,6 +57,7 @@ describe("similarIdeas", () => {
   it.each([
     ["a place the trip doesn't have", "Landmark 81"],
     ["a name that shares only one of its two words", "Ben Nghe"],
+    ["a word typed twice that the trip's names have once", "ben ben"],
     ["no letters or digits", "..."],
     ["fewer than three characters, spaces around them not counted", " be "],
   ])("finds nothing for %s", (_reason, typed) => {
