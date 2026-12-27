@@ -19,7 +19,7 @@ const filled = {
 };
 
 const create = (values = emptyIdeaValues, currency = "PHP") =>
-  renderToStaticMarkup(<IdeaForm mode="create" tripId="trip-1" currency={currency} values={values} />);
+  renderToStaticMarkup(<IdeaForm mode="create" tripId="trip-1" currency={currency} values={values} ideaNames={[]} />);
 
 describe("IdeaForm", () => {
   it("keeps every field name the server reads, plus the trip id", () => {
