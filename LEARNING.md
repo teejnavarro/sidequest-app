@@ -1013,3 +1013,40 @@ before anything is drawn.
 - Drag a schedule item by its dots to another day, then refresh: it should still be there.
 - Swipe a cost to the left, and search Ideas without typing accents.
 - Turn on "reduce motion" in your phone's settings and check that everything still works.
+
+## Chapter 21: Matching names that aren't spelled the same
+
+### The problem
+
+One friend adds "Chợ Bến Thành". Later another types "ben thanh" or "Ben Tanh market", doesn't spot
+it, and the same place is on the list twice.
+
+### Accents and capitals first
+
+Before comparing, both names lose their accents and capital letters, so "Chợ Bến Thành" is read as
+"cho ben thanh". Then each name is cut into words.
+
+### Counting the changes
+
+To compare two words, the app counts the fewest letters you must add, remove or change to turn one
+into the other. "tanh" becomes "thanh" by adding one "h", so they count as the same word. Short words
+must match exactly, because one letter turns "pho" into "cho". Words of 4 to 6 letters may be one
+change apart, and longer ones two. The word you are still typing also matches the start of a word.
+
+### On the phone, not the server
+
+The page fetches the trip's idea names once, when it opens. After that your phone does the comparing,
+so nothing is sent while you type and it stays quick on a weak signal. The catch: a place a friend
+adds after you opened the page can be missed.
+
+### A hint, never a block
+
+The app can't know that two similar names are one place. There may really be two. So it shows what it
+found, and you decide.
+
+### Your action items
+
+- On Add an idea, type a place the trip already has, without its accents.
+- Type it again with a small spelling mistake.
+- Type a new place and check that no panel appears.
+- Save an idea while the hint is showing.
