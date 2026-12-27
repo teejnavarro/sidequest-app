@@ -394,7 +394,7 @@ describe("ideas privacy layer on the dev database", () => {
     ).resolves.toEqual(expect.any(String));
 
     // Exact rows: first names only, and nothing else about the idea or the person.
-    expect(await ideas.listIdeaNamesForMember?.(trip, OWNER)).toEqual([
+    expect(await ideas.listIdeaNamesForMember(trip, OWNER)).toEqual([
       { id: newest, name: "Chợ Bến Thành", type: "shopping", addedBy: "Ben", day: null },
       { id: scheduled, name: "Củ Chi tunnels", type: "sightseeing", addedBy: "Ben", day: "2027-03-13" },
       { id: oldest, name: "Phở Hòa", type: "food", addedBy: "Maya", day: null },
@@ -407,11 +407,11 @@ describe("ideas privacy layer on the dev database", () => {
     const id = (await ideas.createIdea(trip, OTHER, ideaInput))!;
     const names = [{ id, name: "Chợ Bến Thành", type: "sightseeing", addedBy: "Lia", day: null }];
 
-    expect(await ideas.listIdeaNamesForMember?.(trip, OTHER)).toEqual(names);
+    expect(await ideas.listIdeaNamesForMember(trip, OTHER)).toEqual(names);
     await expect(trips.leaveTrip(trip, OTHER)).resolves.toBe("ok");
-    expect(await ideas.listIdeaNamesForMember?.(trip, OTHER)).toEqual([]);
-    expect(await ideas.listIdeaNamesForMember?.(trip, STRANGER)).toEqual([]);
+    expect(await ideas.listIdeaNamesForMember(trip, OTHER)).toEqual([]);
+    expect(await ideas.listIdeaNamesForMember(trip, STRANGER)).toEqual([]);
     // Those who stay still get them, the leaver's idea included.
-    expect(await ideas.listIdeaNamesForMember?.(trip, OWNER)).toEqual(names);
+    expect(await ideas.listIdeaNamesForMember(trip, OWNER)).toEqual(names);
   });
 });

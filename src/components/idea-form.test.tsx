@@ -89,6 +89,39 @@ describe("IdeaForm", () => {
     expect(html).toContain("Go early.");
   });
 
+  it("lists the closest three ideas under the name box, who added them, their day, and how many more", () => {
+    const ideaNames = [
+      { id: "1", name: "Bến Thành food street", type: "food", addedBy: "Carla", day: null },
+      { id: "2", name: "Chợ Bến Thành", type: "shopping", addedBy: "Ana", day: "2027-05-09" },
+      { id: "3", name: "Rooftop in Bến Thành", type: "nightlife", addedBy: "Ana", day: null },
+      { id: "4", name: "Bến Thành night market", type: "food", addedBy: "Ben", day: null },
+      { id: "5", name: "Phở Hòa", type: "food", addedBy: "Ben", day: null },
+    ];
+    const html = renderToStaticMarkup(
+      <IdeaForm
+        mode="create"
+        tripId="trip-1"
+        currency="PHP"
+        values={{ ...emptyIdeaValues, name: "ben thanh" }}
+        ideaNames={ideaNames}
+      />,
+    );
+    const panel = html.match(/<div role="status"[^>]*>(.*?)<\/div><\/div>/)?.[1] ?? "";
+    // The panel's words, in the order they are read.
+    expect(panel.split(/<[^>]*>/).filter(Boolean)).toEqual([
+      "These look close to your idea",
+      "Chợ Bến Thành",
+      "Added by Ana",
+      "On the schedule, Sun, May 9",
+      "Bến Thành food street",
+      "Added by Carla",
+      "Rooftop in Bến Thành",
+      "Added by Ana",
+      "And 1 more in this trip.",
+      "Different place? Keep going.",
+    ]);
+  });
+
   it("shows the trip's currency symbol before the cost box", () => {
     expect(create(emptyIdeaValues, "PHP")).toContain(">₱<");
     expect(create(emptyIdeaValues, "VND")).toContain(">₫<");
