@@ -5,6 +5,8 @@ fixes) approved the same day. Amended again on 2026-11-14 (earlier dates, build 
 and on 2026-11-17 (uneven splits: what each person had, the rest shared equally).
 Amended again on 2026-11-27 (an optional receipt photo on a cost).
 Amended again on 2026-11-25 (homepage audience).
+Amended again on 2026-12-27 (delete a trip, small maps, an installable app with offline
+viewing and notifications, feedback, stronger privacy, and Stage 2 dates).
 This brief is the contract; changes need the owner's approval.
 
 ```
@@ -48,6 +50,7 @@ STAGE 1 — Planning (built between 18 December 2026 and mid-January 2027)
                    and can transfer ownership to any member. An owner must
                    transfer ownership before leaving, so every trip always
                    has an owner.
+                 - The trip owner can delete a trip for good.
                  - Members can leave a trip. Anyone who leaves or is removed
                    keeps their costs and balances in the trip (shown as "left
                    the trip") until settled, but no longer sees the trip.
@@ -65,6 +68,8 @@ STAGE 1 — Planning (built between 18 December 2026 and mid-January 2027)
                    half day / full day); optional link, area, cost per person, notes
                  - The form encourages pasting a Google Maps link, the most
                    reliable way to pin down the exact place
+                 - An idea or stay with a Google Maps link shows a small map of
+                   the place.
                  - Types: Food, Sightseeing, Adventure, Experience, Shopping,
                    Nightlife, Other. Shown as icons/tags; ideas can be filtered
                    by type.
@@ -131,17 +136,34 @@ STAGE 1 — Planning (built between 18 December 2026 and mid-January 2027)
                  - Safety rules: receiving details only (no fields for card
                    numbers, CVV, PINs, OTPs or passwords); visible only to people
                    currently in a trip with you; access ends when someone leaves
-                   or is removed; only you can add, edit or delete your own
+                   or is removed (a phone with no signal can still show details it
+                   saved earlier, for at most 7 days); only you can add, edit or
+                   delete your own
 
-STAGE 2 — On the trip (ready by end of February 2027)
+STAGE 2 — On the trip (ready before the two-week change freeze)
                  - Common fund ("ambagan"): members record what they chip in to a
                    pot held by one member (the treasurer); spending can be paid
                    from the fund; everyone sees the fund balance; leftovers are
                    split back at the end. All of it feeds the same per-trip
                    balances and settle-up.
-                 - Works offline: the trip's schedule, bookings, addresses and
-                   payment details open on your phone with no signal (viewing
-                   only; changes need a connection)
+                 - Installable app: Sidequest can be added to a phone's home
+                   screen. In the installed app, the schedule, bookings, addresses
+                   and payment details (QR images included) of current and
+                   upcoming trips open with no signal, viewing only. Payment
+                   details are hidden after 7 days without a connection. Signing
+                   out erases everything saved on that phone.
+                 - Notifications, off until turned on for a phone. Each kind has
+                   its own switch: costs you're part of, payments to or from you,
+                   replies to your feedback, new bookings, schedule changes, new
+                   ideas, approved ideas and new people. Any trip can be muted.
+                   Amounts never show.
+                 - Feedback: send a bug or suggestion from the app, then see its
+                   status and any reply. The owner reads it on a private page.
+                 - Privacy: payment account names, numbers and QR images are
+                   encrypted, with the key kept outside the database. Sign-in
+                   keeps no Google tokens, internet addresses or browser types.
+                   The privacy page says plainly what the app's maker can see. A
+                   separate email address takes data requests.
 
 STAGE 3 — After the trip
                  - Trip Wrapped: a shareable recap when the trip ends (total
@@ -173,9 +195,9 @@ Out of scope:    - Native iPhone/Android apps or app store publishing
                  - Automatic rule-based scheduling (replaced by the Phase 2 AI draft)
                  - Editing while offline (viewing only)
                  - A combined balance across all trips (possible later)
-                 - Splitting by percent or by shares, live exchange rates, maps, travel times,
-                   opening-hours checks, overlap warnings, packing lists,
-                   comments on items, pasalubong list
+                 - Splitting by percent or by shares, live exchange rates, a map
+                   of the whole trip, travel times, opening-hours checks, overlap
+                   warnings, packing lists, comments on items, pasalubong list
                    (possible later)
                  - Teams/Outlook-style time-grid calendar view (possible later,
                    for laptop users)
@@ -188,6 +210,8 @@ Expectations:    - Simple, clean, phone-first; easy for non-tech friends to use
                  - Payment details and payment screenshots treated as private
                    data: checked specifically in QA that only the right people
                    can ever see them
+                 - Privacy is checked against the Philippine Data Privacy Act. The
+                   app never claims to be certified or fully compliant.
                  - Agents build the code (option A). Owner approves each stage,
                    tests it, and gets a plain-language walkthrough (/guide).
                    Every stage ends with a short "your action items" list.
@@ -199,7 +223,7 @@ Constraints:     - Budget ₱0: free hosting and database tiers only (any cost
                  - Hosting and database must not pause or sleep from inactivity
                    in a way that could make the app unavailable mid-trip
                  - Stage 1 built between 18 December 2026 and mid-January 2027,
-                   Stage 2 by end of February 2027, Stage 3 after the May 2027
+                   Stage 2 before the change freeze, Stage 3 after the May 2027
                    Ho Chi Minh City trip
                  - Change freeze: no new features in the 2 weeks before the trip
                    (bug fixes only, with owner OK)
@@ -241,6 +265,10 @@ Success criteria:
                    still includes them
                  - Stage 2: the common fund's balance and leftovers match a manual
                    check; the trip opens on a phone in airplane mode
+                 - The app installs on an iPhone and an Android phone, and a
+                   notification arrives on each.
+                 - Someone browsing the database can't read payment account names,
+                   numbers or QR images.
                  - Stage 3: the HCMC Trip Wrapped totals match the cost log
                  - Works smoothly on members' phones; non-members can't see the trip
                  - Public GitHub repo with a clear README and no personal data
@@ -258,15 +286,14 @@ Plan:            1. /pm: turn this brief into a prioritized backlog by stage,
                  4. Shared costs: splits, categories, review steps, trash,
                     balances, settle-up, other currencies, members who left,
                     payment details, screenshots, CSV export
-                 5. Early friend test (after Stage 1 is built, late January 2027
-                    at the latest): one or two friends try it; fix what they
-                    find. The Google sign-in app is published before this, so
-                    friends outside the test list can sign in.
+                 5. Early friend test: done. Several people have tested the app
+                    (closed by the owner on 2026-12-27). The Google sign-in app is
+                    published.
                  6. Group trial: the whole group plans HCMC in it (by end of
                     February 2027)
-                 7. Stage 2: common fund + offline (end of February 2027), then
-                    change freeze. Offline viewing gets a short /research round
-                    in December 2026, because it is the least certain part.
+                 7. Stage 2: common fund, installable app with offline viewing,
+                    notifications, feedback and the privacy work, all before the
+                    change freeze.
                  8. Stage 3: Trip Wrapped (after the trip)
                  9. /review-brief, then wrap up Phase 1
                 10. Phase 2 (separate go-ahead): research, seat sale watcher,
