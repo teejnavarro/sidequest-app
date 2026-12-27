@@ -284,7 +284,7 @@ export function CostForm(props: CostFormProps) {
         </p>
       ) : null}
 
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <Field id="description" label="What was it?" error={errors.description}>
           <input
             id="description"
@@ -299,7 +299,7 @@ export function CostForm(props: CostFormProps) {
           />
         </Field>
 
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           <Field id="amount" label="Amount" error={errors.amount} help={props.amountHelp ?? undefined}>
             <div className="flex items-center gap-2">
               <div className="relative shrink-0">
@@ -340,7 +340,7 @@ export function CostForm(props: CostFormProps) {
           </Field>
 
           {foreign ? (
-            <div className="grid gap-3 rounded-field bg-chip p-3">
+            <div className="grid grid-cols-1 gap-3 rounded-field bg-chip p-3">
               <div className="grid grid-cols-2 rounded-full border border-line bg-card p-1">
                 <GlidePill index={fx === "charged" ? 1 : 0} />
                 {[

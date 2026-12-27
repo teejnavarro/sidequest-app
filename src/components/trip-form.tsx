@@ -9,6 +9,7 @@ import { SelectBox } from "@/components/form-fields";
 import { RouteLine } from "@/components/route-line";
 import {
   errorClass,
+  fieldClass,
   helpClass,
   inputClass,
   labelClass,
@@ -30,7 +31,7 @@ type FieldProps = {
 
 function Field({ id, label, error, help, children }: FieldProps) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className={fieldClass}>
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>

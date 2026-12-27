@@ -17,6 +17,10 @@ export const inputClass = `${inputBoxClass} w-full`;
 // A dropdown: the same box as an input, with the native arrow removed. Put it in a
 // `relative` wrapper with a caret icon that ignores pointer events, and leave room for it.
 export const selectClass = `${inputClass} appearance-none pr-10`;
+// One field: label, box, help, error. Its content stays at the top, so when two fields sit side
+// by side and one shows an error, the other box keeps its height and place. The column can
+// shrink, so a wide row inside never pokes out of the card on a phone.
+export const fieldClass = "grid min-w-0 grid-cols-1 content-start gap-1.5";
 export const labelClass = "text-sm font-bold";
 export const helpClass = "text-[13px] text-muted";
 export const errorClass = "text-[13px] font-bold text-owe";
