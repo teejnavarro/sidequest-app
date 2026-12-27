@@ -89,26 +89,29 @@ describe("IdeaForm", () => {
     expect(html).toContain("Go early.");
   });
 
-  it("lists the closest three ideas under the name box, who added them, their day, and how many more", () => {
-    const ideaNames = [
-      { id: "1", name: "Bến Thành food street", type: "food", addedBy: "Carla", day: null },
-      { id: "2", name: "Chợ Bến Thành", type: "shopping", addedBy: "Ana", day: "2027-05-09" },
-      { id: "3", name: "Rooftop in Bến Thành", type: "nightlife", addedBy: "Ana", day: null },
-      { id: "4", name: "Bến Thành night market", type: "food", addedBy: "Ben", day: null },
-      { id: "5", name: "Phở Hòa", type: "food", addedBy: "Ben", day: null },
-    ];
+  // The words of the similar-idea panel, in the order they are read.
+  const panelWords = (name: string) => {
     const html = renderToStaticMarkup(
       <IdeaForm
         mode="create"
         tripId="trip-1"
         currency="PHP"
-        values={{ ...emptyIdeaValues, name: "ben thanh" }}
-        ideaNames={ideaNames}
+        values={{ ...emptyIdeaValues, name }}
+        ideaNames={[
+          { id: "1", name: "Bến Thành food street", type: "food", addedBy: "Carla", day: null },
+          { id: "2", name: "Chợ Bến Thành", type: "shopping", addedBy: "Ana", day: "2027-05-09" },
+          { id: "3", name: "Rooftop in Bến Thành", type: "nightlife", addedBy: "Ana", day: null },
+          { id: "4", name: "Bến Thành night market", type: "food", addedBy: "Ben", day: null },
+          { id: "5", name: "Phở Hòa", type: "food", addedBy: "Ben", day: null },
+        ]}
       />,
     );
     const panel = html.match(/<div role="status"[^>]*>(.*?)<\/div><\/div>/)?.[1] ?? "";
-    // The panel's words, in the order they are read.
-    expect(panel.split(/<[^>]*>/).filter(Boolean)).toEqual([
+    return panel.split(/<[^>]*>/).filter(Boolean);
+  };
+
+  it("lists the closest three ideas under the name box, who added them, their day, and how many more", () => {
+    expect(panelWords("ben thanh")).toEqual([
       "These look close to your idea",
       "Chợ Bến Thành",
       "Added by Ana",
@@ -118,6 +121,15 @@ describe("IdeaForm", () => {
       "Rooftop in Bến Thành",
       "Added by Ana",
       "And 1 more in this trip.",
+      "Different place? Keep going.",
+    ]);
+  });
+
+  it("asks if the place is already in the trip when only one idea is close", () => {
+    expect(panelWords("pho hoa")).toEqual([
+      "Already in this trip?",
+      "Phở Hòa",
+      "Added by Ben",
       "Different place? Keep going.",
     ]);
   });
