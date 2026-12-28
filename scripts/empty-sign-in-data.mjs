@@ -66,7 +66,7 @@ async function main() {
     return stop(`Stopped: no usable DATABASE_URL in ${file}. Nothing was contacted.`);
   }
 
-  console.log(`Settings file: ${file}`);
+  process.stdout.write(`Settings file: ${file}\n`);
   try {
     const { before, after } = await emptySignInData(sql, { apply: process.argv.includes("--apply") });
     console.log("Counts:", before);
