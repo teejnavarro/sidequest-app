@@ -42,7 +42,7 @@ AI agents (Claude Code) planned, wrote and tested much of the code, with a perso
 
 Three decisions worth a look:
 
-- **Privacy inside the query.** Reading or changing a trip's data checks membership in the database query itself. The public invite preview is the deliberate exception.
+- **Privacy inside the query.** Reading or changing a trip's data checks that you're allowed to in the database query itself, usually that you're a member. The invite link is the deliberate exception: whoever has it can see a short preview and, once signed in, join.
 - **Money in whole numbers.** Costs and payments are stored in the smallest unit (centavos for pesos), never as decimals.
 - **Balances are never stored.** They are worked out from the costs and payments on each visit, so they can't drift out of date.
 
