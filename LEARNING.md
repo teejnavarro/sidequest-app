@@ -1013,3 +1013,57 @@ before anything is drawn.
 - Drag a schedule item by its dots to another day, then refresh: it should still be there.
 - Swipe a cost to the left, and search Ideas without typing accents.
 - Turn on "reduce motion" in your phone's settings and check that everything still works.
+
+## Chapter 23: Keeping less, and telling the browser the rules
+
+### The problem
+
+Every sign-in left more behind than Sidequest needed: your internet address, the kind of browser you
+used, and a few keys from Google. None of it was ever read. It just sat in the database.
+
+### What you don't keep can't leak
+
+A database can be copied by mistake or broken into. Anything written there goes with it. A shop that
+never writes down your card number has nothing to lose when its notebook is stolen. So new sign-ins
+now leave those boxes empty. Sidequest still sees your address for a moment, to slow down someone who
+tries too many times, but it doesn't write it in the sign-in record.
+
+Rows written before this change are emptied too. On the live site that happens after the change goes
+live, and only with your OK.
+
+### Google's keys
+
+When you sign in with Google, Google hands over tokens. One is a temporary key for asking Google more
+about you, and one is a signed note saying who you are. Sidequest reads your name, email and photo at
+sign-in and never asks Google again. Keeping the keys was like holding on to a spare key to a house
+you never visit.
+
+What keeps you signed in is Sidequest's own wristband, the session cookie from chapter 2. That hasn't
+changed.
+
+### Four notes to the browser
+
+With every answer, the server now sends short instructions, called headers. The browser enforces them.
+
+- **Don't guess file types.** A file is treated as what the server says it is, so a picture can't be
+  run as a program.
+- **Say less about where you came from.** When you follow a link to another site, it learns that you
+  came from Sidequest, but not which page or trip.
+- **No camera, microphone or location.** The app doesn't use them, so its pages may not ask for them.
+- **No sneaky framing or forms.** Other sites can't show Sidequest inside their own page to trick you
+  into tapping something. Forms may only send to Sidequest and Google's sign-in.
+
+These headers do not yet limit which scripts may run. That is a bigger job.
+
+### Library warnings
+
+A library is code someone else wrote that the app uses. When a flaw is found in one, npm warns us.
+Most warnings go away with an update. A warning can be left alone when it sits in a tool used only
+while building, which the live app never runs, and the flaw needs a situation that doesn't happen.
+Think of a wobbly ladder in the workshop: worth noting, but no visitor to the shop will climb it.
+Forcing a fix can break the tool, so we write down why and look again later.
+
+### Your action items
+
+- Read the new "sign-in record" line on the privacy page.
+- After this change goes live, sign out and in once on the live site.
