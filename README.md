@@ -30,8 +30,8 @@ These show a made-up demo trip.
 | Used | Why |
 |---|---|
 | Next.js and TypeScript | One project holds both the screens and the server code, with types checked across the two |
-| Tailwind CSS | Colours and type follow one [design guide](docs/design.md), styled next to the markup |
-| Postgres on Neon, with Drizzle | Trips and money are related records. Neon's free plan wakes itself after idle time, and Drizzle keeps the tables and their changes in TypeScript |
+| Tailwind CSS | Colors and type follow one [design guide](docs/design.md), styled next to the markup |
+| Postgres on Neon, with Drizzle | Trips and money are related records. Neon's free plan wakes itself after idle time, and Drizzle describes the tables in TypeScript and writes the SQL for each change |
 | Better Auth with Google | No passwords to store. It replaced the planned Auth.js, which had moved to security fixes only |
 | Vercel, with private Vercel Blob | Free hosting that deploys from GitHub. Images open only after the app checks who is asking |
 | Vitest | Tests for the rules that must not break, such as money and privacy |
@@ -43,7 +43,7 @@ AI agents (Claude Code) planned, wrote and tested much of the code, with a perso
 Three decisions worth a look:
 
 - **Privacy inside the query.** Reading or changing a trip's data checks membership in the database query itself. The public invite preview is the deliberate exception.
-- **Money in whole numbers.** Amounts are stored in the smallest unit (centavos for pesos), never as decimals.
+- **Money in whole numbers.** Costs and payments are stored in the smallest unit (centavos for pesos), never as decimals.
 - **Balances are never stored.** They are worked out from the costs and payments on each visit, so they can't drift out of date.
 
 Testing is run by hand: unit tests, privacy tests against a separate development database, and, for features, a check on a phone using a staging copy before they go live.
