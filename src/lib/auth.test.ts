@@ -51,6 +51,122 @@ describe("auth config", () => {
   });
 });
 
+// The real app config with only the database swapped for an in-memory one. Google's token
+// answer is made up, and any other network request fails the test.
+describe("signing in with Google", () => {
+  type Row = Record<string, unknown>;
+  const IP = "203.0.113.7";
+  const PHONE = "Mozilla/5.0 (iPhone; made-up test phone)";
+  let auth: typeof import("./auth").auth;
+
+  beforeAll(async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://test:test@db.invalid/test");
+    vi.stubEnv("BETTER_AUTH_URL", BASE);
+    vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
+    vi.stubEnv("GOOGLE_CLIENT_ID", "made-up-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "made-up-value");
+    ({ auth } = await import("./auth"));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const cookiesFrom = (res: Response) =>
+    res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+
+  // What Google sends back, with different tokens each time.
+  function googleAnswer(round: string) {
+    const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: "https://accounts.google.com",
+      aud: "made-up-id",
+      sub: "made-up-google-id",
+      email: "maya@example.test",
+      email_verified: true,
+      name: "Maya Cruz",
+      iat: now,
+      exp: now + 3600,
+    };
+    return Response.json({
+      token_type: "Bearer",
+      access_token: `made-up-access-${round}`,
+      refresh_token: `made-up-refresh-${round}`,
+      id_token: `${part({ alg: "RS256", typ: "JWT" })}.${part(claims)}.${round}`,
+      expires_in: 3600,
+      refresh_token_expires_in: 7200,
+      scope: "openid email profile",
+    });
+  }
+
+  it("keeps no address, browser type or Google token, and still signs in and out", async () => {
+    const tables: Record<string, Row[]> = { user: [], session: [], account: [], verification: [] };
+    const app = betterAuth({ ...auth.options, database: memoryAdapter(tables) });
+    const personFor = async (cookie: string) =>
+      (await app.api.getSession({ headers: new Headers({ cookie }) }))?.user.email ?? null;
+
+    async function signIn(round: string) {
+      vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url !== "https://oauth2.googleapis.com/token") throw new Error(`Unexpected request to ${url}`);
+        return googleAnswer(round);
+      });
+      const start = await app.handler(post("/sign-in/social", { provider: "google", callbackURL: "/trips" }));
+      const state = new URL((await start.json()).url).searchParams.get("state");
+      const back = await app.handler(
+        new Request(`${BASE}/api/auth/callback/google?code=made-up-code&state=${state}`, {
+          headers: { cookie: cookiesFrom(start), "x-forwarded-for": IP, "user-agent": PHONE },
+        }),
+      );
+      expect(back.headers.get("location")).toBe("/trips");
+      return cookiesFrom(back);
+    }
+
+    // The columns this app must leave empty, plus scope to show the row really was written.
+    const stored = () => ({
+      sessions: tables.session.map(({ ipAddress, userAgent }) => ({ ipAddress, userAgent })),
+      accounts: tables.account.map((row) => ({
+        scope: row.scope,
+        accessToken: row.accessToken,
+        refreshToken: row.refreshToken,
+        idToken: row.idToken,
+        accessTokenExpiresAt: row.accessTokenExpiresAt,
+        refreshTokenExpiresAt: row.refreshTokenExpiresAt,
+      })),
+    });
+
+    const firstCookie = await signIn("first");
+    const afterFirst = stored();
+    expect(await personFor(firstCookie)).toBe("maya@example.test");
+
+    // Every later sign-in updates the same account row with fresh tokens.
+    const secondCookie = await signIn("second");
+    const afterSecond = stored();
+    expect(await personFor(secondCookie)).toBe("maya@example.test");
+
+    const signOut = await app.handler(
+      new Request(`${BASE}/api/auth/sign-out`, { method: "POST", headers: { origin: BASE, cookie: secondCookie } }),
+    );
+    expect(signOut.status).toBe(200);
+    expect(await personFor(secondCookie)).toBeNull();
+
+    const emptySession = { ipAddress: null, userAgent: null };
+    const emptyAccount = {
+      scope: "openid,email,profile",
+      accessToken: null,
+      refreshToken: null,
+      idToken: null,
+      accessTokenExpiresAt: null,
+      refreshTokenExpiresAt: null,
+    };
+    expect({ afterFirst, afterSecond }).toEqual({
+      afterFirst: { sessions: [emptySession], accounts: [emptyAccount] },
+      afterSecond: { sessions: [emptySession, emptySession], accounts: [emptyAccount] },
+    });
+  });
+});
+
 describe("auth logs", () => {
   const TOKEN = "made-up-session-token-1234567890";
   const hanging = Object.assign(new Error("fetch() rejects when the prerender is complete"), {
