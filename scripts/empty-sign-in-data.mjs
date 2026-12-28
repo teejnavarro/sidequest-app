@@ -70,7 +70,7 @@ async function main() {
   try {
     const { before, after } = await emptySignInData(sql, { apply: process.argv.includes("--apply") });
     process.stdout.write(`${format("Counts:", before)}\n`);
-    if (after) console.log("Counts after emptying:", after);
+    if (after) process.stdout.write(`${format("Counts after emptying:", after)}\n`);
   } catch {
     stop("Stopped: the database request failed.");
   }
