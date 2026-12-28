@@ -9,7 +9,7 @@
 // Production needs the owner's OK, and the new sign-in code must be live there first:
 // the old code would fill the fields again.
 import { readFileSync } from "node:fs";
-import { parseEnv } from "node:util";
+import { format, parseEnv } from "node:util";
 import { neon } from "@neondatabase/serverless";
 
 const countRows = (sql) => [
@@ -69,7 +69,7 @@ async function main() {
   process.stdout.write(`Settings file: ${file}\n`);
   try {
     const { before, after } = await emptySignInData(sql, { apply: process.argv.includes("--apply") });
-    console.log("Counts:", before);
+    process.stdout.write(`${format("Counts:", before)}\n`);
     if (after) console.log("Counts after emptying:", after);
   } catch {
     stop("Stopped: the database request failed.");
