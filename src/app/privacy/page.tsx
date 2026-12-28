@@ -38,9 +38,10 @@ export default function PrivacyPage() {
       <main className={screenClass}>
         <Section title="What Sidequest keeps">
           <ul className={listClass}>
-            <li>From Google: your name, email and photo. Nothing else.</li>
+            <li>From Google: your name, email and photo.</li>
             <li>What you add to trips: ideas, votes, the schedule, costs and payments.</li>
             <li>Payment details and QR images you save, and receipts you add.</li>
+            <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
           </ul>
         </Section>
         <Section title="Who sees it">
@@ -82,7 +83,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="text-[13px] text-muted">Updated 22 December 2026.</p>
+        <p className="text-[13px] text-muted">Updated 28 December 2026.</p>
       </main>
     </>
   );
