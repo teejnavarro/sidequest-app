@@ -169,7 +169,7 @@ describe("payments on the dev database", () => {
       const [account] = await payments.listMyPaymentAccounts(OWNER);
       const seen = await payments.listPaymentAccountsForViewer(OWNER, MEMBER);
       expect(seen).toEqual([account]);
-      expect(seen[0]!.number).toBe("09171234567");
+      expect(seen[0]).toMatchObject({ number: "09171234567" });
       expect(await payments.getQrForViewer(account!.id, MEMBER)).toBe("qr/owner.jpg");
       expect(await payments.getQrForViewer(account!.id, OWNER)).toBe("qr/owner.jpg");
 
@@ -220,7 +220,7 @@ describe("payments on the dev database", () => {
         expect(await payments.getMyPaymentAccount(other, account!.id)).toBeNull();
       }
       expect(await payments.listMyPaymentAccounts(OWNER)).toEqual([account]);
-      expect((await payments.listMyPaymentAccounts(OWNER))[0]!.hasQr).toBe(true);
+      expect((await payments.listMyPaymentAccounts(OWNER))[0]).toMatchObject({ hasQr: true });
     });
 
     it("stops at 10 accounts per person", async () => {
@@ -303,6 +303,18 @@ describe("payments on the dev database", () => {
       expect(await payments.listPaymentAccountsForViewer(OWNER, STRANGER)).toEqual([]);
       expect(await payments.getMyPaymentAccount(MEMBER, id)).toBeNull();
       expect(pathsRead()).toEqual([]);
+      await clearAccounts(OWNER);
+    }, 60_000);
+
+    it("still reads an account and a QR that were saved before locking", async () => {
+      await clearAccounts(OWNER);
+      const id = `${ID_PREFIX}acc-older-${RUN}`;
+      const older = { bankName: "BDO", accountName: "Maya Test" };
+      await dbModule.db
+        .insert(schema.paymentAccount)
+        .values({ id, userId: OWNER, kind: "bank", ...older, accountNumber: "001234567890", qrPath: `qr/older-${RUN}.jpg` });
+      const shown = { id, kind: "bank", ...older, number: "001234567890", hasQr: true };
+      expect(await readAll(id)).toMatchObject({ friend: [shown], mine: [shown], one: shown });
       await clearAccounts(OWNER);
     }, 60_000);
 
