@@ -1013,3 +1013,50 @@ before anything is drawn.
 - Drag a schedule item by its dots to another day, then refresh: it should still be there.
 - Swipe a cost to the left, and search Ideas without typing accents.
 - Turn on "reduce motion" in your phone's settings and check that everything still works.
+
+## Chapter 24: Locking what you must keep
+
+### The problem
+
+The chapter before this one was about keeping less: what you never store can't leak. Payment details are
+different. Your friends need the number to pay you, so the app has to keep it. But anyone who opened the
+database or the picture store could read it.
+
+### A lock and one key
+
+Now the bank name, account name, number and QR picture are locked before they are stored. What sits in the
+database looks like random letters. The app unlocks them only after it has checked that you are allowed to
+see them. The kind (GCash, Maya or bank) is not locked.
+
+The key is one long random secret. It lives in the app's settings, not in the database. It is like not
+taping the key to the safe: someone who gets a copy of the database gets only locked boxes.
+
+### Each value knows where it belongs
+
+Every value is locked together with a note saying which account and which field it is for. Move a locked
+number to another account, or swap it into the name's place, and it refuses to open. So a swap is noticed
+instead of sending your money to the wrong person.
+
+### Saying "can't show" instead of guessing
+
+If a value has been changed or won't open, the page says it can't show it right now. It never shows a half
+result or a best guess, because with money a wrong number is worse than no number.
+
+### Locking what was already there
+
+Details saved before this were locked by a small script, one account at a time. For a QR picture it saves
+the locked copy, reads it back to check that it opens, points the account at it, and only then deletes the
+old picture. If it stops partway, your details are still readable and running it again finishes the job.
+
+### What this does not protect against
+
+Whoever holds the key can still open everything, and that includes the person who runs the app. The lock
+protects against someone who gets the stored data without the key. If every copy of the key is lost, the
+details can't be opened again and everyone types theirs in once more.
+
+### Your action items
+
+- Before the merge, make the live key, save it in your password manager and add it in Vercel for
+  Production only.
+- After the merge, open one of your own payment details on the live site and tap "Save details".
+- Never paste a key in a chat.
