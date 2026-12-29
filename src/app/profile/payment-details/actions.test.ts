@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deletePaymentAccountAction, savePaymentAccountAction } from "./actions";
 import { emptyAccountValues } from "@/lib/payment-form-state";
@@ -8,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   updatePaymentAccount: vi.fn(),
   deletePaymentAccount: vi.fn(),
   putImage: vi.fn(),
+  putLockedQr: vi.fn(),
   deleteImages: vi.fn(),
   revalidatePath: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -15,10 +17,15 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
-vi.mock("@/lib/blob-store", () => ({ putImage: mocks.putImage, deleteImages: mocks.deleteImages }));
+vi.mock("@/lib/blob-store", () => ({
+  putImage: mocks.putImage,
+  putLockedQr: mocks.putLockedQr,
+  deleteImages: mocks.deleteImages,
+}));
 vi.mock("@/lib/payments", () => ({
   createPaymentAccount: mocks.createPaymentAccount,
   updatePaymentAccount: mocks.updatePaymentAccount,
@@ -27,7 +34,8 @@ vi.mock("@/lib/payments", () => ({
 
 const initial = { errors: {}, values: emptyAccountValues };
 const PROFILE = "redirect:/profile";
-const jpeg = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2])], "qr.jpg", { type: "image/jpeg" });
+const picture = [0xff, 0xd8, 0xff, 0xe0, 1, 2];
+const jpeg = () => new File([new Uint8Array(picture)], "qr.jpg", { type: "image/jpeg" });
 
 function formWith(fields: Record<string, string | File>) {
   const form = new FormData();
@@ -38,8 +46,17 @@ function formWith(fields: Record<string, string | File>) {
 const wallet = { kind: "gcash", accountName: "Maya Cruz", number: "0917 123 4567" };
 const bank = { kind: "bank", bankName: "BDO", accountName: "Maya Cruz", number: "001234567890" };
 
+// What the locked bytes given to the store open to, for this account.
+async function openStored(accountId: string) {
+  const bytes = mocks.putLockedQr.mock.calls[0]![0] as Uint8Array;
+  const { openQr } = await import("@/lib/payment-lock");
+  const opened = openQr(accountId, "qr/new.bin", bytes);
+  return opened && { state: opened.state, bytes: [...opened.bytes] };
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("PAYMENT_KEYS", `v1=${randomBytes(32).toString("base64")}`); // made up, never a real key
   mocks.redirect.mockImplementation((url: string) => {
     throw new Error(`redirect:${url}`);
   });
@@ -47,7 +64,7 @@ beforeEach(() => {
   mocks.createPaymentAccount.mockResolvedValue("ok");
   mocks.updatePaymentAccount.mockResolvedValue({ oldQrPath: null });
   mocks.deletePaymentAccount.mockResolvedValue({ qrPath: null });
-  mocks.putImage.mockResolvedValue("qr/new.jpg");
+  mocks.putLockedQr.mockResolvedValue("qr/new.bin");
   mocks.deleteImages.mockResolvedValue(undefined);
 });
 
@@ -65,7 +82,7 @@ describe("savePaymentAccountAction", () => {
     const bankResult = await savePaymentAccountAction(initial, formWith({ ...bank, bankName: "" }));
     expect(bankResult.errors.bankName).toBe("Enter the bank name.");
     expect(mocks.createPaymentAccount).not.toHaveBeenCalled();
-    expect(mocks.putImage).not.toHaveBeenCalled();
+    expect(mocks.putLockedQr).not.toHaveBeenCalled();
   });
 
   it("creates an account with cleaned values and only the named fields", async () => {
@@ -75,17 +92,21 @@ describe("savePaymentAccountAction", () => {
       "u1",
       { kind: "gcash", accountName: "Maya Cruz", number: "09171234567" },
       null,
+      expect.any(String),
     );
-    expect(mocks.putImage).not.toHaveBeenCalled();
+    expect(mocks.putLockedQr).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/profile");
   });
 
-  it("uploads a new QR first, then saves the path", async () => {
+  it("uploads a new QR locked for the new account, then saves the path with that account id", async () => {
     await expect(
       savePaymentAccountAction(initial, formWith({ ...wallet, qrAction: "replace", qr: jpeg() })),
     ).rejects.toThrow(PROFILE);
-    expect(mocks.putImage).toHaveBeenCalledWith("qr", expect.any(Uint8Array));
-    expect(mocks.createPaymentAccount).toHaveBeenCalledWith("u1", expect.anything(), "qr/new.jpg");
+    expect(mocks.putLockedQr).toHaveBeenCalledTimes(1);
+    expect(mocks.putImage).not.toHaveBeenCalled(); // that one stores a picture as it is
+    expect(mocks.createPaymentAccount).toHaveBeenCalledWith("u1", expect.anything(), "qr/new.bin", expect.any(String));
+    const accountId = mocks.createPaymentAccount.mock.calls[0]![3] as string;
+    expect(await openStored(accountId)).toEqual({ state: "locked", bytes: picture });
     expect(mocks.deleteImages).not.toHaveBeenCalled();
   });
 
@@ -93,7 +114,7 @@ describe("savePaymentAccountAction", () => {
     const png = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "qr.png", { type: "image/png" });
     const result = await savePaymentAccountAction(initial, formWith({ ...wallet, qrAction: "replace", qr: png }));
     expect(result.errors.qr).toBeTruthy();
-    expect(mocks.putImage).not.toHaveBeenCalled();
+    expect(mocks.putLockedQr).not.toHaveBeenCalled();
     expect(mocks.createPaymentAccount).not.toHaveBeenCalled();
   });
 
@@ -101,7 +122,7 @@ describe("savePaymentAccountAction", () => {
     mocks.createPaymentAccount.mockRejectedValue(new Error("db down"));
     const result = await savePaymentAccountAction(initial, formWith({ ...wallet, qrAction: "replace", qr: jpeg() }));
     expect(result.errors.form).toBeTruthy();
-    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.jpg"]);
+    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.bin"]);
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
@@ -109,7 +130,7 @@ describe("savePaymentAccountAction", () => {
     mocks.createPaymentAccount.mockResolvedValue("too-many");
     const result = await savePaymentAccountAction(initial, formWith({ ...wallet, qrAction: "replace", qr: jpeg() }));
     expect(result.errors.form).toContain("10");
-    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.jpg"]);
+    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.bin"]);
   });
 
   it("keeps the QR on edit, and deletes nothing", async () => {
@@ -135,8 +156,9 @@ describe("savePaymentAccountAction", () => {
     ).rejects.toThrow(PROFILE);
     expect(mocks.updatePaymentAccount).toHaveBeenCalledWith("u1", "a1", expect.anything(), {
       mode: "replace",
-      path: "qr/new.jpg",
+      path: "qr/new.bin",
     });
+    expect(await openStored("a1")).toEqual({ state: "locked", bytes: picture });
     expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/old.jpg"]);
     expect(order).toEqual(["write", "delete"]);
   });
@@ -154,7 +176,7 @@ describe("savePaymentAccountAction", () => {
     mocks.updatePaymentAccount.mockRejectedValue(new Error("db down"));
     await savePaymentAccountAction(initial, formWith({ ...wallet, accountId: "a1", qrAction: "replace", qr: jpeg() }));
     expect(mocks.deleteImages).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.jpg"]);
+    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.bin"]);
   });
 
   it("deletes the new file and leaves quietly when the account is not the person's own", async () => {
@@ -162,8 +184,29 @@ describe("savePaymentAccountAction", () => {
     await expect(
       savePaymentAccountAction(initial, formWith({ ...wallet, accountId: "someone-elses", qrAction: "replace", qr: jpeg() })),
     ).rejects.toThrow(PROFILE);
-    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.jpg"]);
+    expect(mocks.deleteImages).toHaveBeenCalledWith(["qr/new.bin"]);
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving without a usable key", () => {
+  it.each([
+    ["missing", ""],
+    ["bad", "v1=c2hvcnQ="],
+  ])("stores and uploads nothing when the key is %s, and keeps what was typed", async (_name, keys) => {
+    vi.stubEnv("PAYMENT_KEYS", keys);
+    vi.resetModules(); // the lock may remember the keys it read first
+    const fresh = await import("./actions");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const form = formWith({ ...wallet, qrAction: "replace", qr: jpeg() });
+    await expect(fresh.savePaymentAccountAction(initial, form)).resolves.toEqual({
+      errors: { form: "Couldn't save these details. Please try again." },
+      values: { ...emptyAccountValues, ...wallet },
+    });
+    expect(mocks.putLockedQr).not.toHaveBeenCalled();
+    expect(mocks.putImage).not.toHaveBeenCalled();
+    expect(mocks.createPaymentAccount).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 });
 
