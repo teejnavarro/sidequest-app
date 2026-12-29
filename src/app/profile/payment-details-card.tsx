@@ -8,6 +8,7 @@ import { MAX_PAYMENT_ACCOUNTS } from "@/lib/payment-form-state";
 // One saved account: icon, label, and a quiet line with the number, the name on the account
 // and "QR added". A bank number shows only its last four here (the full one is on Edit).
 function AccountRow({ account }: { account: PaymentAccountView }) {
+  if (account.unreadable) return null;
   const Icon = account.kind === "bank" ? Bank : DeviceMobile;
   const number =
     account.kind === "bank" ? `•••• ${lastFour(account.number)}` : formatAccountNumber(account.kind, account.number);

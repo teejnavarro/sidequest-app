@@ -22,6 +22,7 @@ type Params = Promise<{ tripId: string; fromSpot: string; toSpot: string }>;
 // Copy button (digits only), and the QR picture when there is one. The QR comes through the
 // route that checks who is asking; tapping it opens it full size in a new tab.
 function AccountBlock({ account }: { account: PaymentAccountView }) {
+  if (account.unreadable) return null;
   const Icon = account.kind === "bank" ? Bank : DeviceMobile;
   const label = accountLabel(account);
   const qr = `/profile/payment-details/${account.id}/qr`;
@@ -93,7 +94,7 @@ async function PayContent({ params }: { params: Params }) {
   const balances = `/trips/${trip.id}/costs/balances`;
   const { from, to } = page;
   const sentence = from.isYou ? `You pay ${to.name}` : to.isYou ? `${from.name} pays you` : `${from.name} pays ${to.name}`;
-  const myLabels = "accounts" in page.receiver ? page.receiver.accounts.map(accountLabel).join(" and ") : "";
+  const myLabels = "accounts" in page.receiver ? page.receiver.accounts.flatMap((a) => (a.unreadable ? [] : accountLabel(a))).join(" and ") : "";
 
   return (
     <>

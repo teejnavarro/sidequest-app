@@ -4,10 +4,12 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
 import { payment, paymentAccount, trip, tripMember } from "@/db/trip-schema";
+import { readImage } from "@/lib/blob-store";
 import { getBalancesForMember } from "@/lib/costs";
 import { firstNameOf } from "@/lib/display-name";
 import { isMemberOf } from "@/lib/ideas";
 import type { PaymentAccountInput, PaymentMethod } from "@/lib/payment-input";
+import { lockAccountText, openAccountText, openQr } from "@/lib/payment-lock";
 
 // The privacy layer for payment details and recorded payments, next to costs.ts. Same rules:
 // every function checks the person's rights inside its own database query, so a stranger can
@@ -20,8 +22,13 @@ import type { PaymentAccountInput, PaymentMethod } from "@/lib/payment-input";
 // a trip_member row with left_at null in the same trip. Leaving or being removed ends that at
 // once. A recorded payment is between two spots; only the payer or the receiver (a person who
 // is still in the trip) can read its receipt, open it or delete it.
+//
+// Bank names, account names and numbers are stored locked (payment-lock.ts), and so is the QR
+// file. Readers open them only after their query returned the row. An account whose texts or QR
+// can't be opened leaves this file without any of its stored text.
 
 const MAX_ACCOUNTS = 10;
+const QR_READ_MS = 3000;
 
 // True when the viewer and the owner (a column or value) are in a trip together right now.
 // Used inside the queries below, never on its own.
@@ -74,31 +81,65 @@ function isPartyOf(userId: string) {
 
 // ---- Payment details ----
 
-export type PaymentAccountView = {
-  id: string;
-  kind: "gcash" | "maya" | "bank";
-  bankName: string | null;
-  accountName: string;
-  number: string; // digits only; the full number, because the payer copies it
-  hasQr: boolean;
-};
+type AccountKind = "gcash" | "maya" | "bank";
+
+export type PaymentAccountView =
+  | {
+      id: string;
+      kind: AccountKind;
+      bankName: string | null;
+      accountName: string;
+      number: string; // digits only; the full number, because the payer copies it
+      hasQr: boolean;
+      unreadable?: false;
+    }
+  | { id: string; kind: AccountKind; unreadable: true };
 
 const accountColumns = {
   id: paymentAccount.id,
-  kind: sql<"gcash" | "maya" | "bank">`${paymentAccount.kind}`,
+  kind: sql<AccountKind>`${paymentAccount.kind}`,
   bankName: paymentAccount.bankName,
   accountName: paymentAccount.accountName,
   number: paymentAccount.accountNumber,
-  hasQr: sql<boolean>`${paymentAccount.qrPath} is not null`,
+  qrPath: paymentAccount.qrPath,
 };
+
+// False only for a file that is there and can't be opened. A missing file, a store that can't be
+// reached, or no complete answer in time says nothing about the account.
+async function qrIsReadable(accountId: string, path: string): Promise<boolean> {
+  let stored: Uint8Array;
+  try {
+    const image = await readImage(path, { abortSignal: AbortSignal.timeout(QR_READ_MS) });
+    if (!image) return true;
+    stored = new Uint8Array(await new Response(image.stream).arrayBuffer());
+  } catch {
+    return true;
+  }
+  return openQr(accountId, path, stored) !== null;
+}
+
+// The rows a query allowed, as pages may see them.
+function toViews(
+  rows: { id: string; kind: AccountKind; bankName: string | null; accountName: string; number: string; qrPath: string | null }[],
+): Promise<PaymentAccountView[]> {
+  return Promise.all(
+    rows.map(async ({ id, kind, qrPath, ...stored }): Promise<PaymentAccountView> => {
+      const text = openAccountText(id, stored);
+      if (!text || (qrPath !== null && !(await qrIsReadable(id, qrPath)))) return { id, kind, unreadable: true };
+      const { bankName, accountName, number } = text;
+      return { id, kind, bankName, accountName, number, hasQr: qrPath !== null };
+    }),
+  );
+}
 
 // The person's own accounts, oldest first.
 export async function listMyPaymentAccounts(userId: string): Promise<PaymentAccountView[]> {
-  return db
+  const rows = await db
     .select(accountColumns)
     .from(paymentAccount)
     .where(eq(paymentAccount.userId, userId))
     .orderBy(asc(paymentAccount.createdAt), asc(paymentAccount.id));
+  return toViews(rows);
 }
 
 export async function getMyPaymentAccount(
@@ -110,7 +151,7 @@ export async function getMyPaymentAccount(
     .from(paymentAccount)
     .where(and(eq(paymentAccount.id, accountId), eq(paymentAccount.userId, userId)))
     .limit(1);
-  return rows[0] ?? null;
+  return (await toViews(rows))[0] ?? null;
 }
 
 // Adds an account, but only while the person has fewer than 10: the count is part of the insert.
@@ -118,20 +159,24 @@ export async function createPaymentAccount(
   userId: string,
   input: PaymentAccountInput,
   qrPath: string | null,
+  accountId: string = crypto.randomUUID(), // passed when the QR was already locked for it
 ): Promise<"ok" | "too-many"> {
+  const text = lockAccountText(accountId, {
+    bankName: input.kind === "bank" ? input.bankName : null,
+    accountName: input.accountName,
+    number: input.number,
+  });
   const inserted = await db
     .insert(paymentAccount)
     .select(
       db
         .select({
-          id: sql<string>`gen_random_uuid()::text`.as("id"),
+          id: sql<string>`${accountId}::text`.as("id"),
           userId: sql<string>`${user.id}`.as("user_id"),
           kind: sql<string>`${input.kind}::text`.as("kind"),
-          bankName: sql<string | null>`${input.kind === "bank" ? input.bankName : null}::text`.as(
-            "bank_name",
-          ),
-          accountName: sql<string>`${input.accountName}::text`.as("account_name"),
-          accountNumber: sql<string>`${input.number}::text`.as("account_number"),
+          bankName: sql<string | null>`${text.bankName}::text`.as("bank_name"),
+          accountName: sql<string>`${text.accountName}::text`.as("account_name"),
+          accountNumber: sql<string>`${text.number}::text`.as("account_number"),
           qrPath: sql<string | null>`${qrPath}::text`.as("qr_path"),
           createdAt: sql<Date>`now()`.as("created_at"),
           updatedAt: sql<Date>`now()`.as("updated_at"),
@@ -165,13 +210,18 @@ export async function updatePaymentAccount(
     .as("before");
   const qrPath =
     qr.mode === "keep" ? sql`${paymentAccount.qrPath}` : qr.mode === "replace" ? qr.path : null;
+  const text = lockAccountText(accountId, {
+    bankName: input.kind === "bank" ? input.bankName : null,
+    accountName: input.accountName,
+    number: input.number,
+  });
   const updated = await db
     .update(paymentAccount)
     .set({
       kind: input.kind,
-      bankName: input.kind === "bank" ? input.bankName : null,
-      accountName: input.accountName,
-      accountNumber: input.number,
+      bankName: text.bankName,
+      accountName: text.accountName,
+      accountNumber: text.number,
       qrPath,
     })
     .from(before)
@@ -199,7 +249,7 @@ export async function listPaymentAccountsForViewer(
   ownerUserId: string,
   viewerId: string,
 ): Promise<PaymentAccountView[]> {
-  return db
+  const rows = await db
     .select(accountColumns)
     .from(paymentAccount)
     .where(
@@ -209,6 +259,7 @@ export async function listPaymentAccountsForViewer(
       ),
     )
     .orderBy(asc(paymentAccount.createdAt), asc(paymentAccount.id));
+  return toViews(rows);
 }
 
 // The QR file of an account, only under the same rule. Null for anyone else or no QR.

@@ -14,7 +14,7 @@ async function DeletePaymentDetailsContent({ params }: { params: Promise<{ accou
   const { accountId } = await params;
   const user = await getCurrentUserForPage();
   const account = await getMyPaymentAccount(user.id, accountId);
-  if (!account) notFound();
+  if (!account || account.unreadable) notFound();
 
   return (
     <section className={`${cardClass} gap-4 px-5 py-6`} aria-labelledby="delete-title">

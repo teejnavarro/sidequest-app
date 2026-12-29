@@ -14,7 +14,7 @@ async function EditPaymentDetailsContent({ params }: { params: Promise<{ account
   const { accountId } = await params;
   const user = await getCurrentUserForPage();
   const account = await getMyPaymentAccount(user.id, accountId);
-  if (!account) notFound();
+  if (!account || account.unreadable) notFound();
 
   return (
     <>
