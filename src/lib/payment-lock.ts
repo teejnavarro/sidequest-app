@@ -20,6 +20,9 @@ const NONCE = 12;
 const TAG = 16;
 const LOCKED = /^v\d+:/;
 
+// Shaped like a locked value, also one whose key is unknown.
+export const looksLocked = (value: string) => LOCKED.test(value);
+
 export function parsePaymentKeys(setting: string | undefined): PaymentKeys {
   const keys: PaymentKeys = [];
   for (const entry of (setting ?? "").split(",")) {
@@ -98,8 +101,8 @@ export function openAccountText(
   keys?: PaymentKeys,
 ): (AccountText & { state: State }) | null {
   const { bankName, accountName, number } = stored;
-  if (!LOCKED.test(number)) {
-    if (!/^\d+$/.test(number) || LOCKED.test(bankName ?? "") || LOCKED.test(accountName)) return refused();
+  if (!looksLocked(number)) {
+    if (!/^\d+$/.test(number) || looksLocked(bankName ?? "") || looksLocked(accountName)) return refused();
     return { state: "plain", bankName, accountName, number };
   }
   const openedBank = bankName === null ? null : openText(accountId, "bank_name", bankName, keys);
