@@ -25,9 +25,12 @@ const root = new URL("../", import.meta.url);
 mkdirSync(new URL("public/icons/", root), { recursive: true });
 
 for (const [file, pixels, drawing, viewBox = FULL, opaque = false] of ICONS) {
-  // Rendered large, then scaled down, so small sizes have smooth edges.
+  // Rendered large, then scaled down, so small sizes have smooth edges. Two separate steps:
+  // chained, sharp draws the SVG straight at the final size, and the background shows
+  // through where two map panels meet.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="2048" height="2048">${drawing}</svg>`;
-  const image = sharp(Buffer.from(svg)).resize(pixels, pixels);
+  const large = await sharp(Buffer.from(svg)).png().toBuffer();
+  const image = sharp(large).resize(pixels, pixels);
   if (opaque) image.removeAlpha();
   await image.png().toFile(fileURLToPath(new URL(file, root)));
 }
