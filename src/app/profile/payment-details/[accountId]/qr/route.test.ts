@@ -99,4 +99,23 @@ describe("GET payment details QR", () => {
     expect([...damaged.headers].sort()).toEqual([...refused.headers].sort());
     error.mockRestore();
   });
+
+  it("gives the same 404 when the file stops halfway", async () => {
+    mocks.getQrForViewer.mockResolvedValue("qr/a.bin");
+    mocks.readImage.mockResolvedValue({
+      statusCode: 200,
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([0x76, 0x31, 0x3a]));
+          controller.error(new Error("connection dropped"));
+        },
+      }),
+    });
+    const broken = await call();
+    mocks.getQrForViewer.mockResolvedValue(null);
+    const refused = await call();
+    expect(broken.status).toBe(404);
+    expect(await broken.text()).toBe(await refused.text());
+    expect([...broken.headers].sort()).toEqual([...refused.headers].sort());
+  });
 });

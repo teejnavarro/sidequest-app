@@ -21,7 +21,8 @@ const deleteImages = vi.fn<(paths: string[]) => Promise<void>>(async () => {});
 // bytes, so the answers depend only on the real privacy queries. A test that needs its own bytes
 // registers them in `files`; null means the file is missing.
 const files = new Map<string, Uint8Array | ReadableStream<Uint8Array> | null>();
-const readImage = vi.fn<(path: string) => Promise<{ stream: ReadableStream<Uint8Array> } | null>>(async (path) => {
+type ReadImage = (path: string, options?: { abortSignal?: AbortSignal }) => Promise<{ stream: ReadableStream<Uint8Array> } | null>;
+const readImage = vi.fn<ReadImage>(async (path) => {
   const own = files.get(path);
   if (own === null) return null;
   return { stream: new Response((own ?? new Uint8Array([0xff, 0xd8, 0xff])) as BodyInit).body! };
@@ -368,6 +369,31 @@ describe("payments on the dev database", () => {
       await clearAccounts(OWNER);
     }, 60_000);
   });
+
+  it("still shows the account when its QR file takes more than 3 seconds", async () => {
+    await clearAccounts(OWNER);
+    const id = `${ID_PREFIX}acc-slow-${RUN}`;
+    await payments.createPaymentAccount(OWNER, wallet, `qr/slow-${RUN}.bin`, id);
+    // The time limit runs out as soon as the file is asked for, so nothing really waits.
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    // Like the store: the body never ends, unless the signal it was given ends it.
+    readImage.mockImplementationOnce(async (_path, options) => ({
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          options?.abortSignal?.addEventListener("abort", () => controller.error(options.abortSignal!.reason));
+          setTimeout(() => limit.abort(), 0);
+        },
+      }),
+    }));
+    try {
+      await expect(payments.getMyPaymentAccount(OWNER, id)).resolves.toMatchObject({ id, number: "09171234567", hasQr: true });
+      expect(timeout.mock.calls).toEqual([[3000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+    await clearAccounts(OWNER);
+  }, 30_000);
 
   describe("recording and reading payments", () => {
     let tripP: string; // OWNER, MEMBER, THIRD, guests Dana and Eli

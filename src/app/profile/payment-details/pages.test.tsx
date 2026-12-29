@@ -83,6 +83,19 @@ describe("opening details that can't be shown", () => {
   });
 });
 
+describe("opening details that can be shown", () => {
+  it("shows them in the form under the usual title, without the note", async () => {
+    mocks.getMyPaymentAccount.mockResolvedValue({ ...readable, id: "a1" });
+    const html = await render(EditPaymentDetailsPage);
+    expect(html).toContain(">Edit payment details</h1>");
+    expect(html).toContain('value="Maya Cruz"');
+    expect(html).toMatch(/value="0917 ?123 ?4567"/);
+    expect(html).toContain('src="/profile/payment-details/a1/qr"');
+    expect(html).toContain('href="/profile/payment-details/a1/delete"');
+    expect(html).not.toContain("Try again");
+  });
+});
+
 describe("deleting details that can't be shown", () => {
   it("asks about the kind of account, not a stored name", async () => {
     const questions: Record<string, string | undefined> = {};

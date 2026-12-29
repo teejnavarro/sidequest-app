@@ -202,6 +202,13 @@ describe("the locking script on the dev database", () => {
     await addAccount(user, "locked-qr", bank, lockedQrPath);
     const missingId = idOf(user, "missing-qr");
     await addAccount(user, "missing-qr", lock.lockAccountText(missingId, bank, keys), "qr/twice-gone.bin");
+    // Saved by the app without changing its older picture.
+    const plainQrId = idOf(user, "plain-qr");
+    const plainQrPath = store.add("qr/twice-plain-qr.jpg", picture);
+    await addAccount(user, "plain-qr", lock.lockAccountText(plainQrId, bank, keys), plainQrPath);
+    // Someone put a plain number between locked texts. Locking it would make it look right.
+    const mixedId = idOf(user, "mixed");
+    await addAccount(user, "mixed", { ...lock.lockAccountText(mixedId, bank, keys), number: "09998887777" }, null);
     const neighbour = await addPerson("neighbour");
     await addAccount(neighbour, "plain", wallet, null);
 
@@ -228,7 +235,12 @@ describe("the locking script on the dev database", () => {
     expect(after[lockedId]).toEqual(before[lockedId]);
     expect(after[missingId]).toEqual(before[missingId]);
     expect(store.files.has(plainPath)).toBe(false); // the plain picture is gone
-    expect(store.files.size).toBe(3);
+    const texts = ({ bank_name, account_name, account_number }: Row) => [bank_name, account_name, account_number];
+    expect(await opened(lock, keys, after[plainQrId]!, store)).toEqual(locked(bank, picture));
+    expect(texts(after[plainQrId]!)).toEqual(texts(before[plainQrId]!));
+    expect(store.files.has(plainQrPath)).toBe(false);
+    expect(after[mixedId]).toEqual(before[mixedId]);
+    expect(store.files.size).toBe(4);
 
     // No other column moved, updated_at included.
     const others = (rows: Record<string, Row>) =>

@@ -56,6 +56,13 @@ describe("readImage", () => {
     expect(get).toHaveBeenCalledWith("qr/a.jpg", { access: "private" });
   });
 
+  it("lets the caller end a slow read", async () => {
+    get.mockResolvedValue({ statusCode: 200, stream: {} });
+    const { signal } = new AbortController();
+    await readImage("qr/a.bin", { abortSignal: signal });
+    expect(get.mock.calls[0]![1].abortSignal).toBe(signal);
+  });
+
   it("returns null when the file is missing, unchanged, or the store fails", async () => {
     get.mockResolvedValueOnce(null);
     expect(await readImage("qr/a.jpg")).toBeNull();
