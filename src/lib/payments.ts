@@ -290,7 +290,7 @@ export type PaymentPerson = {
 export type PayPage = {
   currency: string;
   from: PaymentPerson;
-  to: PaymentPerson;
+  to: PaymentPerson & { userId: string | null; image: string | null }; // for their face
   amount: number; // what `from` owes `to` right now, minor units; 0 when there is no such line
   canRecord: boolean; // the viewer is the payer or the receiver
   // The receiver's details, or why there are none.
@@ -311,6 +311,7 @@ export async function getPayPageForMember(
       spotId: tripMember.id,
       userId: tripMember.userId,
       name: sql<string>`coalesce(${user.name}, ${tripMember.guestName})`,
+      image: user.image,
       isGuest: sql<boolean>`${tripMember.userId} is null`,
       hasLeft: sql<boolean>`${tripMember.leftAt} is not null`,
       currency: trip.currency,
@@ -351,7 +352,7 @@ export async function getPayPageForMember(
   return {
     currency: from.currency,
     from: person(from),
-    to: person(to),
+    to: { ...person(to), userId: to.userId, image: to.image },
     amount: line?.amount ?? 0,
     canRecord: from.userId === userId || to.userId === userId,
     receiver,

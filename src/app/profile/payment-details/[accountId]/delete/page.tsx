@@ -6,7 +6,7 @@ import { getCurrentUserForPage } from "@/lib/current-user";
 import { ConfirmForm } from "@/components/confirm-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, primaryButton, screenClass, skeleton } from "@/components/ui";
-import { accountLabel } from "@/lib/payment-input";
+import { accountLabel, accountWord } from "@/lib/payment-input";
 import { getMyPaymentAccount } from "@/lib/payments";
 import { deletePaymentAccountAction } from "../../actions";
 
@@ -14,12 +14,12 @@ async function DeletePaymentDetailsContent({ params }: { params: Promise<{ accou
   const { accountId } = await params;
   const user = await getCurrentUserForPage();
   const account = await getMyPaymentAccount(user.id, accountId);
-  if (!account || account.unreadable) notFound();
+  if (!account) notFound();
 
   return (
     <section className={`${cardClass} gap-4 px-5 py-6`} aria-labelledby="delete-title">
       <h2 id="delete-title" className="text-[19px] wrap-anywhere">
-        Delete your {accountLabel(account)} details?
+        Delete your {account.unreadable ? accountWord(account.kind) : accountLabel(account)} details?
       </h2>
       <p>People in your trips won&apos;t see them anymore.</p>
       <div className="grid gap-3">
