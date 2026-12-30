@@ -39,6 +39,18 @@ export function writeAuthLog(level: string, message: unknown, ...details: unknow
   else console.log(line);
 }
 
+// Sign-in only needs to know who someone is, so Google's tokens are not kept. Both account
+// hooks are needed: every later sign-in updates the row with fresh tokens.
+const noGoogleTokens = async () => ({
+  data: {
+    accessToken: null,
+    refreshToken: null,
+    idToken: null,
+    accessTokenExpiresAt: null,
+    refreshTokenExpiresAt: null,
+  },
+});
+
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   logger: { log: writeAuthLog },
@@ -51,6 +63,10 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
       prompt: "select_account",
     },
+  },
+  databaseHooks: {
+    session: { create: { before: async () => ({ data: { ipAddress: null, userAgent: null } }) } },
+    account: { create: { before: noGoogleTokens }, update: { before: noGoogleTokens } },
   },
   // Keep last: lets Server Actions set cookies.
   plugins: [nextCookies()],
