@@ -10,6 +10,7 @@ import {
   listUnclaimedGuestsByInviteCode,
 } from "@/lib/trips";
 import { screenClass, skeleton } from "@/components/ui";
+import { AppIcon } from "@/components/app-icon";
 import { JoinView } from "./join-view";
 
 // Fixed text only: chat apps build link previews from this, and nothing about the trip
@@ -52,7 +53,10 @@ function JoinLoading() {
 export default function JoinPage({ params }: PageProps<"/join/[code]">) {
   return (
     <main className={screenClass}>
-      <p className="font-display text-[19px] font-bold">Sidequest</p>
+      <p className="flex items-center gap-2.5 font-display text-[19px] font-bold">
+        <AppIcon variant="tile" />
+        Sidequest
+      </p>
       <Suspense fallback={<JoinLoading />}>
         <JoinContent params={params} />
       </Suspense>

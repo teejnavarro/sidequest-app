@@ -1014,6 +1014,45 @@ before anything is drawn.
 - Swipe a cost to the left, and search Ideas without typing accents.
 - Turn on "reduce motion" in your phone's settings and check that everything still works.
 
+## Chapter 22: How a website becomes an app on your phone
+
+### The problem
+
+A website lives behind the browser: you open the browser, then find the page. We wanted Sidequest to
+sit on your home screen with its own icon, like any other app, without going through an app store.
+
+### A label the phone reads
+
+A website can hand the phone a small file called a manifest (ours is made by `src/app/manifest.ts`).
+It says the app's name, which pictures to use as its icon, which page to open first (My trips), which
+colors to use, and to open without the browser's address bar. It is still the same website underneath,
+and it still needs the internet.
+
+### Why there are several icon files
+
+Each place wants its own shape. The browser tab wants a tiny picture. The iPhone wants a full square
+and rounds the corners itself. Android may cut a circle out of the picture, so one version keeps the
+drawing further from the edges and nothing important gets cut off.
+
+### Simpler as it gets smaller
+
+The biggest icon shows a dashed route and a paper plane. Shrink that to the size of a browser tab and
+the dashes and plane turn into specks. So smaller icons get a thicker line, and the tab icon drops the
+plane and keeps only the map and a solid S. All of them are drawn from one file, so they stay alike.
+
+### Testing on a real phone
+
+Signing in can behave differently inside an installed app than in the browser. So before building more
+on top of it, we tried it on an iPhone: sign in, close the app fully, open it again. It was still
+signed in.
+
+### Your action items
+
+- Add Sidequest to your phone's home screen. On an iPhone: open it in Safari, tap Share, then Add to
+  Home Screen.
+- Open it from the new icon.
+- Compare the icon on the home screen with the one in the browser tab.
+
 ## Chapter 23: Keeping less, and telling the browser the rules
 
 ### The problem
