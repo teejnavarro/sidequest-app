@@ -1014,6 +1014,99 @@ before anything is drawn.
 - Swipe a cost to the left, and search Ideas without typing accents.
 - Turn on "reduce motion" in your phone's settings and check that everything still works.
 
+## Chapter 22: How a website becomes an app on your phone
+
+### The problem
+
+A website lives behind the browser: you open the browser, then find the page. We wanted Sidequest to
+sit on your home screen with its own icon, like any other app, without going through an app store.
+
+### A label the phone reads
+
+A website can hand the phone a small file called a manifest (ours is made by `src/app/manifest.ts`).
+It says the app's name, which pictures to use as its icon, which page to open first (My trips), which
+colors to use, and to open without the browser's address bar. It is still the same website underneath,
+and it still needs the internet.
+
+### Why there are several icon files
+
+Each place wants its own shape. The browser tab wants a tiny picture. The iPhone wants a full square
+and rounds the corners itself. Android may cut a circle out of the picture, so one version keeps the
+drawing further from the edges and nothing important gets cut off.
+
+### Simpler as it gets smaller
+
+The biggest icon shows a dashed route and a paper plane. Shrink that to the size of a browser tab and
+the dashes and plane turn into specks. So smaller icons get a thicker line, and the tab icon drops the
+plane and keeps only the map and a solid S. All of them are drawn from one file, so they stay alike.
+
+### Testing on a real phone
+
+Signing in can behave differently inside an installed app than in the browser. So before building more
+on top of it, we tried it on an iPhone: sign in, close the app fully, open it again. It was still
+signed in.
+
+### Your action items
+
+- Add Sidequest to your phone's home screen. On an iPhone: open it in Safari, tap Share, then Add to
+  Home Screen.
+- Open it from the new icon.
+- Compare the icon on the home screen with the one in the browser tab.
+
+## Chapter 23: Keeping less, and telling the browser the rules
+
+### The problem
+
+Every sign-in left more behind than Sidequest needed: your internet address, the kind of browser you
+used, and a few keys from Google. None of it was ever read. It just sat in the database.
+
+### What you don't keep can't leak
+
+A database can be copied by mistake or broken into. Anything written there goes with it. A shop that
+never writes down your card number has nothing to lose when its notebook is stolen. So new sign-ins
+now leave those boxes empty. Sidequest still sees your address for a moment, to slow down someone who
+tries too many times, but it doesn't write it in the sign-in record.
+
+Rows written before this change are emptied too. On the live site that happens after the change goes
+live, and only with your OK.
+
+### Google's keys
+
+When you sign in with Google, Google hands over tokens. One is a temporary key for asking Google more
+about you, and one is a signed note saying who you are. Sidequest reads your name, email and photo at
+sign-in and never asks Google again. Keeping the keys was like holding on to a spare key to a house
+you never visit.
+
+What keeps you signed in is Sidequest's own wristband, the session cookie from chapter 2. That hasn't
+changed.
+
+### Four notes to the browser
+
+With every answer, the server now sends short instructions, called headers. The browser enforces them.
+
+- **Don't guess file types.** A file is treated as what the server says it is, so a picture can't be
+  run as a program.
+- **Say less about where you came from.** When you follow a link to another site, it learns that you
+  came from Sidequest, but not which page or trip.
+- **No camera, microphone or location.** The app doesn't use them, so its pages may not ask for them.
+- **No sneaky framing or forms.** Other sites can't show Sidequest inside their own page to trick you
+  into tapping something. Forms may only send to Sidequest and Google's sign-in.
+
+These headers do not yet limit which scripts may run. That is a bigger job.
+
+### Library warnings
+
+A library is code someone else wrote that the app uses. When a flaw is found in one, npm warns us.
+Most warnings go away with an update. A warning can be left alone when it sits in a tool used only
+while building, which the live app never runs, and the flaw needs a situation that doesn't happen.
+Think of a wobbly ladder in the workshop: worth noting, but no visitor to the shop will climb it.
+Forcing a fix can break the tool, so we write down why and look again later.
+
+### Your action items
+
+- Read the new "sign-in record" line on the privacy page.
+- After this change goes live, sign out and in once on the live site.
+
 ## Chapter 24: Locking what you must keep
 
 ### The problem
