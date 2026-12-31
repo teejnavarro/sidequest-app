@@ -6,7 +6,7 @@ const get = vi.fn();
 const del = vi.fn();
 vi.mock("@vercel/blob", () => ({ put, get, del }));
 
-const { putImage, readImage, deleteImages } = await import("./blob-store");
+const { putImage, putLockedQr, readImage, deleteImages } = await import("./blob-store");
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -15,12 +15,11 @@ beforeEach(() => {
 describe("putImage", () => {
   it("saves a private JPEG under a random name in the folder and returns the pathname", async () => {
     put.mockImplementation(async (pathname: string) => ({ pathname }));
-    const qr = await putImage("qr", new Uint8Array([0xff, 0xd8, 0xff]));
     const receipt = await putImage("receipts", new Uint8Array([0xff, 0xd8, 0xff]));
-    expect(qr).toMatch(/^qr\/[0-9a-f-]{36}\.jpg$/);
+    const another = await putImage("receipts", new Uint8Array([0xff, 0xd8, 0xff]));
     expect(receipt).toMatch(/^receipts\/[0-9a-f-]{36}\.jpg$/);
-    expect(qr).not.toBe(receipt);
-    expect(put).toHaveBeenCalledWith(qr, expect.any(Buffer), {
+    expect(another).not.toBe(receipt);
+    expect(put).toHaveBeenCalledWith(receipt, expect.any(Buffer), {
       access: "private",
       contentType: "image/jpeg",
       addRandomSuffix: false,
@@ -29,8 +28,23 @@ describe("putImage", () => {
 
   it("passes the bytes through unchanged", async () => {
     put.mockImplementation(async (pathname: string) => ({ pathname }));
-    await putImage("qr", new Uint8Array([1, 2, 3]));
+    await putImage("receipts", new Uint8Array([1, 2, 3]));
     expect([...(put.mock.calls[0]![1] as Buffer)]).toEqual([1, 2, 3]);
+  });
+});
+
+describe("putLockedQr", () => {
+  it("saves the locked bytes unchanged as a private .bin file under a random name", async () => {
+    put.mockImplementation(async (pathname: string) => ({ pathname }));
+    const save = async () => putLockedQr(new Uint8Array([1, 2, 3]));
+    await expect(save()).resolves.toMatch(/^qr\/[0-9a-f-]{36}\.bin$/);
+    expect(await save()).not.toBe(put.mock.calls[0]![0]);
+    expect([...(put.mock.calls[0]![1] as Uint8Array)]).toEqual([1, 2, 3]);
+    expect(put.mock.calls[0]![2]).toEqual({
+      access: "private",
+      contentType: "application/octet-stream",
+      addRandomSuffix: false,
+    });
   });
 });
 
@@ -40,6 +54,13 @@ describe("readImage", () => {
     get.mockResolvedValue(found);
     expect(await readImage("qr/a.jpg")).toBe(found);
     expect(get).toHaveBeenCalledWith("qr/a.jpg", { access: "private" });
+  });
+
+  it("lets the caller end a slow read", async () => {
+    get.mockResolvedValue({ statusCode: 200, stream: {} });
+    const { signal } = new AbortController();
+    await readImage("qr/a.bin", { abortSignal: signal });
+    expect(get.mock.calls[0]![1].abortSignal).toBe(signal);
   });
 
   it("returns null when the file is missing, unchanged, or the store fails", async () => {

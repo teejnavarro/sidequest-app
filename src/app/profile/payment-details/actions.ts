@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { deleteImages, putImage } from "@/lib/blob-store";
+import { deleteImages, putLockedQr } from "@/lib/blob-store";
 import { getCurrentUser } from "@/lib/current-user";
 import { readJpegUpload } from "@/lib/image-file";
 import { validatePaymentAccount } from "@/lib/payment-input";
+import { lockQr } from "@/lib/payment-lock";
 import type { AccountFormState, AccountFormValues, PaymentDeleteState } from "@/lib/payment-form-state";
 import {
   createPaymentAccount,
@@ -21,6 +22,8 @@ import {
 // Order of work with a picture: the new file is uploaded first, then the account is written; if
 // the write fails or is refused, the new file is deleted again. An old file is deleted only
 // after the write worked. A file left behind by a crash is harmless; a lost one is not.
+// The picture is locked for the account's id before it is uploaded, so a new account's id is
+// chosen here.
 
 const ACCOUNTS = "/profile";
 const SAVE_FAILED = "Couldn't save these details. Please try again.";
@@ -65,10 +68,17 @@ export async function savePaymentAccountAction(
   }
   if (!result.ok || errors.qr) return { errors, values };
 
+  const id = editing ? accountId : crypto.randomUUID();
   let newPath: string | null = null;
   if (uploaded) {
+    let locked: Uint8Array;
     try {
-      newPath = await putImage("qr", uploaded);
+      locked = lockQr(id, uploaded);
+    } catch {
+      return { errors: { form: SAVE_FAILED }, values }; // no usable key: nothing is uploaded
+    }
+    try {
+      newPath = await putLockedQr(locked);
     } catch {
       return { errors: { qr: UPLOAD_FAILED }, values };
     }
@@ -90,7 +100,7 @@ export async function savePaymentAccountAction(
         oldPath = updated.oldQrPath;
       }
     } else {
-      outcome = await createPaymentAccount(user.id, result.value, newPath);
+      outcome = await createPaymentAccount(user.id, result.value, newPath, id);
     }
   } catch {
     if (newPath) await deleteImages([newPath]);

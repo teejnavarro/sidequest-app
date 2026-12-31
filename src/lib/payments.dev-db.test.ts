@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,11 +17,16 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const deleteImages = vi.fn<(paths: string[]) => Promise<void>>(async () => {});
-// The image routes read the file through readImage; here any path gives three JPEG bytes, so
-// the routes' answers depend only on the real privacy queries.
-const readImage = vi.fn<(path: string) => Promise<{ stream: ReadableStream<Uint8Array> }>>(async () => ({
-  stream: new Response(new Uint8Array([0xff, 0xd8, 0xff])).body!,
-}));
+// The image routes and the readers get the file through readImage; here any path gives three JPEG
+// bytes, so the answers depend only on the real privacy queries. A test that needs its own bytes
+// registers them in `files`; null means the file is missing.
+const files = new Map<string, Uint8Array | ReadableStream<Uint8Array> | null>();
+type ReadImage = (path: string, options?: { abortSignal?: AbortSignal }) => Promise<{ stream: ReadableStream<Uint8Array> } | null>;
+const readImage = vi.fn<ReadImage>(async (path) => {
+  const own = files.get(path);
+  if (own === null) return null;
+  return { stream: new Response((own ?? new Uint8Array([0xff, 0xd8, 0xff])) as BodyInit).body! };
+});
 vi.mock("./blob-store", () => ({ deleteImages, readImage }));
 // The signed-in person for the image routes.
 let signedIn = "";
@@ -91,6 +97,7 @@ describe("payments on the dev database", () => {
   beforeAll(async () => {
     vi.stubEnv("DATABASE_URL", devDatabaseAddress());
     vi.stubEnv("PREVIEW_DATABASE_URL", "");
+    vi.stubEnv("PAYMENT_KEYS", `v1=${randomBytes(32).toString("base64")}`); // made up for this run
     dbModule = await import("./db");
     trips = await import("./trips");
     payments = await import("./payments");
@@ -163,7 +170,7 @@ describe("payments on the dev database", () => {
       const [account] = await payments.listMyPaymentAccounts(OWNER);
       const seen = await payments.listPaymentAccountsForViewer(OWNER, MEMBER);
       expect(seen).toEqual([account]);
-      expect(seen[0]!.number).toBe("09171234567");
+      expect(seen[0]).toMatchObject({ number: "09171234567" });
       expect(await payments.getQrForViewer(account!.id, MEMBER)).toBe("qr/owner.jpg");
       expect(await payments.getQrForViewer(account!.id, OWNER)).toBe("qr/owner.jpg");
 
@@ -214,7 +221,7 @@ describe("payments on the dev database", () => {
         expect(await payments.getMyPaymentAccount(other, account!.id)).toBeNull();
       }
       expect(await payments.listMyPaymentAccounts(OWNER)).toEqual([account]);
-      expect((await payments.listMyPaymentAccounts(OWNER))[0]!.hasQr).toBe(true);
+      expect((await payments.listMyPaymentAccounts(OWNER))[0]).toMatchObject({ hasQr: true });
     });
 
     it("stops at 10 accounts per person", async () => {
@@ -233,6 +240,160 @@ describe("payments on the dev database", () => {
       await clearAccounts(OTHER_OWNER);
     });
   });
+
+  describe("locked payment details", () => {
+    const pathsRead = () => readImage.mock.calls.map(([path]) => path);
+    const picture = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+
+    async function loadLock() {
+      try {
+        return await import("./payment-lock");
+      } catch (error) {
+        return expect.fail(`src/lib/payment-lock.ts can't be loaded: ${error}`);
+      }
+    }
+
+    // What each of the three readers gives for OWNER's only account.
+    const readAll = async (accountId: string) => ({
+      friend: await payments.listPaymentAccountsForViewer(OWNER, MEMBER),
+      mine: await payments.listMyPaymentAccounts(OWNER),
+      one: await payments.getMyPaymentAccount(OWNER, accountId),
+    });
+
+    const storedRow = async (userId: string) => {
+      const rows = await dbModule.db.select().from(schema.paymentAccount).where(orm.eq(schema.paymentAccount.userId, userId));
+      expect(rows).toHaveLength(1);
+      return rows[0]!;
+    };
+
+    it("stores nothing the person typed, on adding and on editing", async () => {
+      await clearAccounts(OWNER);
+      await payments.createPaymentAccount(OWNER, bank, null);
+      const added = await storedRow(OWNER);
+      const edit = { ...bank, bankName: "BPI", accountName: "Maya Edited", number: "998877665544" };
+      await payments.updatePaymentAccount(OWNER, added.id, edit, { mode: "keep" });
+      const edited = await storedRow(OWNER);
+      for (const row of [added, edited]) {
+        for (const value of [row.bankName, row.accountName, row.accountNumber]) expect(value).toMatch(/^v1:/);
+      }
+      expect(await payments.getMyPaymentAccount(OWNER, added.id)).toMatchObject({
+        bankName: "BPI",
+        accountName: "Maya Edited",
+        number: "998877665544",
+      });
+      await clearAccounts(OWNER);
+    }, 60_000);
+
+    it("opens a locked QR for the owner and a member of a shared trip, and never reads it for a stranger", async () => {
+      await clearAccounts(OWNER);
+      const { lockQr } = await loadLock();
+      const id = `${ID_PREFIX}acc-good-${RUN}`;
+      const path = `qr/good-${RUN}.bin`;
+      files.set(path, lockQr(id, picture));
+      await payments.createPaymentAccount(OWNER, wallet, path, id);
+
+      const shown = { id, kind: "gcash", bankName: null, accountName: "Maya Test", number: "09171234567", hasQr: true };
+      readImage.mockClear();
+      const seen = await readAll(id);
+      expect(seen).toMatchObject({ friend: [shown], mine: [shown], one: shown });
+      expect([seen.friend[0], seen.mine[0], seen.one].filter((account) => account?.unreadable)).toEqual([]);
+      // A file that is never opened would also leave the account showing.
+      expect(pathsRead()).toEqual([path, path, path]);
+
+      readImage.mockClear();
+      expect(await payments.listPaymentAccountsForViewer(OWNER, STRANGER)).toEqual([]);
+      expect(await payments.getMyPaymentAccount(MEMBER, id)).toBeNull();
+      expect(pathsRead()).toEqual([]);
+      await clearAccounts(OWNER);
+    }, 60_000);
+
+    it("still reads an account and a QR that were saved before locking", async () => {
+      await clearAccounts(OWNER);
+      const id = `${ID_PREFIX}acc-older-${RUN}`;
+      const older = { bankName: "BDO", accountName: "Maya Test" };
+      await dbModule.db
+        .insert(schema.paymentAccount)
+        .values({ id, userId: OWNER, kind: "bank", ...older, accountNumber: "001234567890", qrPath: `qr/older-${RUN}.jpg` });
+      const shown = { id, kind: "bank", ...older, number: "001234567890", hasQr: true };
+      expect(await readAll(id)).toMatchObject({ friend: [shown], mine: [shown], one: shown });
+      await clearAccounts(OWNER);
+    }, 60_000);
+
+    it("hides the whole account when a text or the QR can't be opened, with none of what is stored", async () => {
+      const { lockQr } = await loadLock();
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      // The QR was locked for another account.
+      await clearAccounts(OWNER);
+      const badQr = `${ID_PREFIX}acc-qr-${RUN}`;
+      const path = `qr/bad-${RUN}.bin`;
+      files.set(path, lockQr(`${ID_PREFIX}acc-other-${RUN}`, picture));
+      await payments.createPaymentAccount(OWNER, wallet, path, badQr);
+      const hiddenWallet = { id: badQr, kind: "gcash", unreadable: true };
+      expect(await readAll(badQr)).toEqual({ friend: [hiddenWallet], mine: [hiddenWallet], one: hiddenWallet });
+
+      // Someone put another number in the database.
+      await clearAccounts(OWNER);
+      const badText = `${ID_PREFIX}acc-text-${RUN}`;
+      await payments.createPaymentAccount(OWNER, bank, null, badText);
+      await dbModule.db
+        .update(schema.paymentAccount)
+        .set({ accountNumber: "09998887777" })
+        .where(orm.eq(schema.paymentAccount.id, badText));
+      const hiddenBank = { id: badText, kind: "bank", unreadable: true };
+      expect(await readAll(badText)).toEqual({ friend: [hiddenBank], mine: [hiddenBank], one: hiddenBank });
+
+      error.mockRestore();
+      await clearAccounts(OWNER);
+    }, 60_000);
+
+    it("still shows the account when its QR file is missing or stops halfway", async () => {
+      await clearAccounts(OWNER);
+      const id = `${ID_PREFIX}acc-store-${RUN}`;
+      const path = `qr/store-${RUN}.bin`;
+      await payments.createPaymentAccount(OWNER, wallet, path, id);
+      const shown = { id, number: "09171234567", hasQr: true };
+      const broken = () =>
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([0x76, 0x31, 0x3a]));
+            controller.error(new Error("connection dropped"));
+          },
+        });
+      for (const file of [() => null, broken]) {
+        files.set(path, file());
+        readImage.mockClear();
+        await expect(payments.getMyPaymentAccount(OWNER, id)).resolves.toMatchObject(shown);
+        expect(pathsRead()).toEqual([path]);
+      }
+      await clearAccounts(OWNER);
+    }, 60_000);
+  });
+
+  it("still shows the account when its QR file takes more than 3 seconds", async () => {
+    await clearAccounts(OWNER);
+    const id = `${ID_PREFIX}acc-slow-${RUN}`;
+    await payments.createPaymentAccount(OWNER, wallet, `qr/slow-${RUN}.bin`, id);
+    // The time limit runs out as soon as the file is asked for, so nothing really waits.
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    // Like the store: the body never ends, unless the signal it was given ends it.
+    readImage.mockImplementationOnce(async (_path, options) => ({
+      stream: new ReadableStream<Uint8Array>({
+        start(controller) {
+          options?.abortSignal?.addEventListener("abort", () => controller.error(options.abortSignal!.reason));
+          setTimeout(() => limit.abort(), 0);
+        },
+      }),
+    }));
+    try {
+      await expect(payments.getMyPaymentAccount(OWNER, id)).resolves.toMatchObject({ id, number: "09171234567", hasQr: true });
+      expect(timeout.mock.calls).toEqual([[3000]]);
+    } finally {
+      timeout.mockRestore();
+    }
+    await clearAccounts(OWNER);
+  }, 30_000);
 
   describe("recording and reading payments", () => {
     let tripP: string; // OWNER, MEMBER, THIRD, guests Dana and Eli

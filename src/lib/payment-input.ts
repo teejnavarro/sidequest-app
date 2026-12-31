@@ -180,8 +180,16 @@ export function paymentSentence(args: {
   return `${payer} paid ${receiver} ${formatMoney(args.amount, args.currency)} ${how}.`;
 }
 
-// What an account is called on screen: GCash, Maya, or the bank's own name.
-export function accountLabel(account: { kind: "gcash" | "maya" | "bank"; bankName: string | null }): string {
-  if (account.kind === "bank") return account.bankName ?? "Bank";
-  return METHOD_LABELS[account.kind];
+// What an account is called on screen: GCash, Maya, or the bank's own name. A bank whose saved
+// details can't be shown has no name to use.
+export function accountLabel(
+  account: { kind: "gcash" | "maya" | "bank" } & ({ unreadable: true } | { unreadable?: false; bankName: string | null }),
+): string {
+  if (account.kind !== "bank") return METHOD_LABELS[account.kind];
+  return account.unreadable ? "Bank account" : (account.bankName ?? "Bank");
+}
+
+// The kind as a word inside a sentence: "bank details", "GCash details".
+export function accountWord(kind: "gcash" | "maya" | "bank"): string {
+  return kind === "bank" ? "bank" : METHOD_LABELS[kind];
 }

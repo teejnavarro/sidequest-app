@@ -27,7 +27,8 @@ function devBlobToken(): string {
   return token;
 }
 
-// A tiny but valid JPEG (1x1 pixel).
+// A tiny but valid JPEG (1x1 pixel). The store never looks inside a file, so it can stand in
+// for a locked QR here.
 const JPEG = Uint8Array.from(
   Buffer.from(
     "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
@@ -49,12 +50,13 @@ describe("blob store on the dev store", () => {
   });
 
   it("stores, reads back, refuses a plain request, deletes", async () => {
-    pathname = await store.putImage("qr", JPEG);
-    expect(pathname).toMatch(/^qr\/[0-9a-f-]{36}\.jpg$/);
+    const save = async () => (pathname = await store.putLockedQr(JPEG));
+    await expect(save()).resolves.toMatch(/^qr\/[0-9a-f-]{36}\.bin$/);
+    if (!pathname) throw new Error("No file was stored.");
 
     const found = await store.readImage(pathname);
     expect(found).not.toBeNull();
-    expect(found!.blob.contentType).toBe("image/jpeg");
+    expect(found!.blob.contentType).toBe("application/octet-stream");
     const bytes = new Uint8Array(await new Response(found!.stream).arrayBuffer());
     expect(bytes).toEqual(JPEG);
 
