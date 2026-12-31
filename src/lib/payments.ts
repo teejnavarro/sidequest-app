@@ -125,7 +125,13 @@ function toViews(
   return Promise.all(
     rows.map(async ({ id, kind, qrPath, ...stored }): Promise<PaymentAccountView> => {
       const text = openAccountText(id, stored);
-      if (!text || (qrPath !== null && !(await qrIsReadable(id, qrPath)))) return { id, kind, unreadable: true };
+      if (!text) return { id, kind, unreadable: true };
+      // The app never saves a bank account without a bank name, so such a row was altered.
+      if (text.state === "locked" && kind === "bank" && text.bankName === null) {
+        console.error("payment-unlock-failed");
+        return { id, kind, unreadable: true };
+      }
+      if (qrPath !== null && !(await qrIsReadable(id, qrPath))) return { id, kind, unreadable: true };
       const { bankName, accountName, number } = text;
       return { id, kind, bankName, accountName, number, hasQr: qrPath !== null };
     }),
