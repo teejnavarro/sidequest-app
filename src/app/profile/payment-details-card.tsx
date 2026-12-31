@@ -6,12 +6,16 @@ import { listMyPaymentAccounts, type PaymentAccountView } from "@/lib/payments";
 import { MAX_PAYMENT_ACCOUNTS } from "@/lib/payment-form-state";
 
 // One saved account: icon, label, and a quiet line with the number, the name on the account
-// and "QR added". A bank number shows only its last four here (the full one is on Edit).
+// and "QR added". A bank number shows only its last four here (the full one is on Edit). An
+// account that can't be shown says so in that line.
 function AccountRow({ account }: { account: PaymentAccountView }) {
   const Icon = account.kind === "bank" ? Bank : DeviceMobile;
-  const number =
-    account.kind === "bank" ? `•••• ${lastFour(account.number)}` : formatAccountNumber(account.kind, account.number);
-  const line = [number, account.accountName, account.hasQr ? "QR added" : null].filter(Boolean).join(" · ");
+  let line = "We can't show this one right now";
+  if (!account.unreadable) {
+    const number =
+      account.kind === "bank" ? `•••• ${lastFour(account.number)}` : formatAccountNumber(account.kind, account.number);
+    line = [number, account.accountName, account.hasQr ? "QR added" : null].filter(Boolean).join(" · ");
+  }
   return (
     <li className="border-t border-line first:border-t-0">
       <Link

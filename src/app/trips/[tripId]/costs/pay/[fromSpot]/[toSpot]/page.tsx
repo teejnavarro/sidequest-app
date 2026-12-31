@@ -8,8 +8,10 @@ import { getTripForMember } from "@/lib/trips";
 import { getPayPageForMember, type PayPage, type PaymentAccountView } from "@/lib/payments";
 import { FORMER_MEMBER_NAME } from "@/lib/display-name";
 import { amountText, formatMoney } from "@/lib/money";
-import { accountLabel, formatAccountNumber } from "@/lib/payment-input";
+import { accountLabel, accountWord, formatAccountNumber } from "@/lib/payment-input";
 import { CopyButton } from "@/components/copy-button";
+import { Face } from "@/components/face";
+import { InfoNote } from "@/components/info-note";
 import { PayForm } from "@/components/pay-form";
 import { TaskBand, TaskBandLoading } from "@/components/task-band";
 import { cardClass, helpClass, linkClass, screenClass, skeleton } from "@/components/ui";
@@ -20,8 +22,14 @@ type Params = Promise<{ tripId: string; fromSpot: string; toSpot: string }>;
 
 // One of the receiver's saved accounts: label, name, the number big enough to read aloud with a
 // Copy button (digits only), and the QR picture when there is one. The QR comes through the
-// route that checks who is asking; tapping it opens it full size in a new tab.
-function AccountBlock({ account }: { account: PaymentAccountView }) {
+// route that checks who is asking; tapping it opens it full size in a new tab. An account that
+// can't be shown is a note in the same place.
+function AccountBlock({ account, owner }: { account: PaymentAccountView; owner: string }) {
+  if (account.unreadable) {
+    return (
+      <InfoNote>{`We can't show ${owner}'s ${accountWord(account.kind)} details right now. Try again later, or ask ${owner}.`}</InfoNote>
+    );
+  }
   const Icon = account.kind === "bank" ? Bank : DeviceMobile;
   const label = accountLabel(account);
   const qr = `/profile/payment-details/${account.id}/qr`;
@@ -93,7 +101,10 @@ async function PayContent({ params }: { params: Params }) {
   const balances = `/trips/${trip.id}/costs/balances`;
   const { from, to } = page;
   const sentence = from.isYou ? `You pay ${to.name}` : to.isYou ? `${from.name} pays you` : `${from.name} pays ${to.name}`;
-  const myLabels = "accounts" in page.receiver ? page.receiver.accounts.map(accountLabel).join(" and ") : "";
+  const accounts = "accounts" in page.receiver ? page.receiver.accounts : [];
+  const myLabels = accounts.flatMap((a) => (a.unreadable ? [] : accountLabel(a))).join(" and ");
+  const someHidden = accounts.some((a) => a.unreadable);
+  const detailsTitle = someHidden ? `${to.name}'s payment details` : `${to.name}'s details`;
 
   return (
     <>
@@ -118,20 +129,29 @@ async function PayContent({ params }: { params: Params }) {
                 <p className={`${helpClass} wrap-anywhere`}>
                   {myLabels
                     ? `${from.name} sees your details here: ${myLabels}. `
-                    : `You haven't added payment details yet, so ${from.name} can't see how to pay you. `}
+                    : accounts.length === 0
+                      ? `You haven't added payment details yet, so ${from.name} can't see how to pay you. `
+                      : null}
                   <Link href="/profile" className="underline">
-                    {myLabels ? "Change them on Profile" : "Add them on Profile"}
+                    {accounts.length > 0 ? "Change them on Profile" : "Add them on Profile"}
                   </Link>
-                  .
+                  {myLabels || accounts.length === 0 ? "." : null}
                 </p>
               ) : null}
             </section>
 
             {to.isYou ? null : (
-              <section className={`${cardClass} gap-4 px-5 py-4`} aria-label={`${to.name}'s details`}>
-                <h2 className="text-[19px] wrap-anywhere">{to.name}&apos;s details</h2>
+              <section className={`${cardClass} gap-4 px-5 py-4`} aria-label={detailsTitle}>
+                {someHidden ? (
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Face userId={to.userId!} name={to.name} image={to.image} size={40} decorative />
+                    <h2 className="min-w-0 text-[19px] wrap-anywhere">{detailsTitle}</h2>
+                  </div>
+                ) : (
+                  <h2 className="text-[19px] wrap-anywhere">{to.name}&apos;s details</h2>
+                )}
                 {"accounts" in page.receiver ? (
-                  page.receiver.accounts.map((account) => <AccountBlock key={account.id} account={account} />)
+                  accounts.map((account) => <AccountBlock key={account.id} account={account} owner={to.name} />)
                 ) : (
                   <p className="wrap-anywhere">{receiverReason(page)}</p>
                 )}

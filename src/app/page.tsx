@@ -4,6 +4,7 @@ import { Airplane, GithubLogo, GoogleLogo } from "@phosphor-icons/react/dist/ssr
 import { getOptionalUserForPage } from "@/lib/current-user";
 import { signInWithGoogle } from "@/app/actions";
 import { primaryButton, skeleton } from "@/components/ui";
+import { AppIcon } from "@/components/app-icon";
 import { RouteLine } from "@/components/route-line";
 import { StoryMotion } from "@/components/home/story-motion";
 import { Ticket } from "@/components/home/ticket";
@@ -188,7 +189,10 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
       <header className="bg-band px-4 pb-[88px] text-on-band md:pb-[112px]">
         <div className="mx-auto w-full max-w-[480px] md:max-w-[1040px]">
           <div className="flex min-h-11 items-center justify-between pt-4">
-            <span className="font-display text-xl font-bold">Sidequest</span>
+            <span className="flex h-7 items-center gap-2.5 font-display text-xl font-bold">
+              <AppIcon variant="bare" />
+              Sidequest
+            </span>
             <Suspense fallback={<span aria-hidden="true" className="min-h-11" />}>
               <TopAction />
             </Suspense>

@@ -6,7 +6,8 @@ import { describe, it, vi } from "vitest";
 // Run with: npm.cmd run demo:seed
 //
 // Safety rules (the same as the dev-db tests):
-// - The database address and the Blob token come from .env.development.local and nowhere else.
+// - The database address, the Blob token and the key that locks payment details come from
+//   .env.development.local and nowhere else.
 //   If that file can't be used, the run stops before contacting anything.
 // - The viewer ("Migs") is the spare Google account whose email is DEMO_VIEWER_EMAIL in that
 //   same file. Without it the run stops and writes nothing. The email is never printed.
@@ -40,7 +41,15 @@ function devEnv() {
   if (!env.BLOB_READ_WRITE_TOKEN) {
     throw new Error("Stopped: no BLOB_READ_WRITE_TOKEN in .env.development.local. Nothing was contacted.");
   }
-  return { viewerEmail, databaseUrl: env.DATABASE_URL, blobToken: env.BLOB_READ_WRITE_TOKEN };
+  if (!env.PAYMENT_KEYS) {
+    throw new Error("Stopped: no PAYMENT_KEYS in .env.development.local. Nothing was contacted.");
+  }
+  return {
+    viewerEmail,
+    databaseUrl: env.DATABASE_URL,
+    blobToken: env.BLOB_READ_WRITE_TOKEN,
+    paymentKeys: env.PAYMENT_KEYS,
+  };
 }
 
 // Today in the trip's time zone, as "YYYY-MM-DD", plus a number of days.
@@ -53,10 +62,11 @@ function dayFromToday(offset: number): string {
 
 describe("demo trip", () => {
   it("builds Siargao trip for the homepage screenshots", async () => {
-    const { viewerEmail, databaseUrl, blobToken } = devEnv();
+    const { viewerEmail, databaseUrl, blobToken, paymentKeys } = devEnv();
     process.env.DATABASE_URL = databaseUrl;
     delete process.env.PREVIEW_DATABASE_URL;
     process.env.BLOB_READ_WRITE_TOKEN = blobToken;
+    process.env.PAYMENT_KEYS = paymentKeys;
 
     const { db } = await import("@/lib/db");
     const schema = await import("@/db/auth-schema");
@@ -68,7 +78,8 @@ describe("demo trip", () => {
     const bookings = await import("@/lib/bookings");
     const costs = await import("@/lib/costs");
     const payments = await import("@/lib/payments");
-    const { putImage, deleteImages } = await import("@/lib/blob-store");
+    const { putLockedQr, deleteImages } = await import("@/lib/blob-store");
+    const { lockQr } = await import("@/lib/payment-lock");
     const { splitEqually } = await import("@/lib/money");
 
     // The viewer must exist already (signed in once on localhost).
@@ -312,11 +323,13 @@ describe("demo trip", () => {
     });
 
     // 7. Bea's made-up GCash details with the fake QR in the dev Blob store.
-    const qr = await putImage("qr", new Uint8Array(readFileSync("scripts/demo-qr.jpg")));
+    const accountId = crypto.randomUUID(); // the QR is locked to it
+    const qr = await putLockedQr(lockQr(accountId, new Uint8Array(readFileSync("scripts/demo-qr.jpg"))));
     const saved = await payments.createPaymentAccount(
       BEA,
       { kind: "gcash", accountName: "B. Santos", number: "09170000000" },
       qr,
+      accountId,
     );
     if (saved !== "ok") throw new Error("Could not save the made-up payment details.");
 

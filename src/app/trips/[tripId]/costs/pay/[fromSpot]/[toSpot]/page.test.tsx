@@ -169,6 +169,40 @@ describe("the Pay page", () => {
     expect(html).not.toContain("left the trip, so their details are hidden");
   });
 
+  it.each([
+    ["bank", "bank"],
+    ["gcash", "GCash"],
+    ["maya", "Maya"],
+  ])("says so in place of %s details that can't be shown, and still shows the account after it", async (kind, word) => {
+    mocks.getPayPageForMember.mockResolvedValue({
+      ...payerView,
+      // The face needs the person's id and photo.
+      to: person("ana", "Ana", { userId: "u2", image: null }),
+      receiver: { accounts: [{ id: "acc-9", kind, unreadable: true }, account()] },
+    });
+    const note = `We can&#x27;t show Ana&#x27;s ${word} details right now. Try again later, or ask Ana.`;
+    await expect(render()).resolves.toContain(note);
+    const html = await render();
+    expect(html).toMatch(/<h2[^>]*>Ana&#x27;s payment details<\/h2>/);
+    expect(html).toContain("0918 765 4321");
+    expect(html.indexOf(note)).toBeLessThan(html.indexOf("0918 765 4321"));
+    expect(html).not.toContain("acc-9");
+    expect(html).toContain("Mark it paid");
+  });
+
+  it("tells the receiver only about the accounts the payer can see", async () => {
+    const receiverView = { ...payerView, from: person("bea", "Bea"), to: person("ben", "Ben", { isYou: true, userId: "u1", image: null }) };
+    const unreadable = { id: "acc-9", kind: "bank", unreadable: true };
+    mocks.getPayPageForMember.mockResolvedValue({ ...receiverView, receiver: { accounts: [unreadable, account()] } });
+    expect(await render()).toContain("Bea sees your details here: GCash.");
+
+    mocks.getPayPageForMember.mockResolvedValue({ ...receiverView, receiver: { accounts: [unreadable] } });
+    const html = await render();
+    expect(html).not.toContain("sees your details here");
+    expect(html).not.toContain("added payment details yet");
+    expect(html).toContain("Change them on Profile");
+  });
+
   it("says so when the line is gone, and shows no details or form", async () => {
     mocks.getPayPageForMember.mockResolvedValue({ ...payerView, amount: 0 });
     const html = await render();
