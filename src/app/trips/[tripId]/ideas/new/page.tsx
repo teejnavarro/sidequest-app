@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { listIdeaNamesForMember } from "@/lib/ideas";
 import { emptyIdeaValues } from "@/lib/idea-form-state";
 import { IdeaForm } from "@/components/idea-form";
 import { TaskBand, TaskBandLoading } from "@/components/task-band";
@@ -15,13 +16,20 @@ async function AddIdeaContent({ params }: { params: Promise<{ tripId: string }> 
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  const ideaNames = await listIdeaNamesForMember(trip.id, user.id);
 
   return (
     <>
       <TaskBand backHref={`/trips/${trip.id}/ideas`} backLabel={trip.name} title="Add an idea" />
       <main className={screenClass}>
         <div className={`${cardClass} gap-4`}>
-          <IdeaForm mode="create" tripId={trip.id} currency={trip.currency} values={emptyIdeaValues} />
+          <IdeaForm
+            mode="create"
+            tripId={trip.id}
+            currency={trip.currency}
+            values={emptyIdeaValues}
+            ideaNames={ideaNames}
+          />
         </div>
       </main>
     </>

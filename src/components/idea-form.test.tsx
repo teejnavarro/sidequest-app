@@ -19,7 +19,7 @@ const filled = {
 };
 
 const create = (values = emptyIdeaValues, currency = "PHP") =>
-  renderToStaticMarkup(<IdeaForm mode="create" tripId="trip-1" currency={currency} values={values} />);
+  renderToStaticMarkup(<IdeaForm mode="create" tripId="trip-1" currency={currency} values={values} ideaNames={[]} />);
 
 describe("IdeaForm", () => {
   it("keeps every field name the server reads, plus the trip id", () => {
@@ -87,6 +87,51 @@ describe("IdeaForm", () => {
     expect(html).toContain('value="District 1"');
     expect(html).toContain('value="120"');
     expect(html).toContain("Go early.");
+  });
+
+  // The words of the similar-idea panel, in the order they are read.
+  const panelWords = (name: string) => {
+    const html = renderToStaticMarkup(
+      <IdeaForm
+        mode="create"
+        tripId="trip-1"
+        currency="PHP"
+        values={{ ...emptyIdeaValues, name }}
+        ideaNames={[
+          { id: "1", name: "Bến Thành food street", type: "food", addedBy: "Carla", day: null },
+          { id: "2", name: "Chợ Bến Thành", type: "shopping", addedBy: "Ana", day: "2027-05-09" },
+          { id: "3", name: "Rooftop in Bến Thành", type: "nightlife", addedBy: "Ana", day: null },
+          { id: "4", name: "Bến Thành night market", type: "food", addedBy: "Ben", day: null },
+          { id: "5", name: "Phở Hòa", type: "food", addedBy: "Ben", day: null },
+        ]}
+      />,
+    );
+    const panel = html.match(/<div role="status"[^>]*>(.*?)<\/div><\/div>/)?.[1] ?? "";
+    return panel.split(/<[^>]*>/).filter(Boolean);
+  };
+
+  it("lists the closest three ideas under the name box, who added them, their day, and how many more", () => {
+    expect(panelWords("ben thanh")).toEqual([
+      "These look close to your idea",
+      "Chợ Bến Thành",
+      "Added by Ana",
+      "On the schedule, Sun, May 9",
+      "Bến Thành food street",
+      "Added by Carla",
+      "Rooftop in Bến Thành",
+      "Added by Ana",
+      "And 1 more in this trip.",
+      "Different place? Keep going.",
+    ]);
+  });
+
+  it("asks if the place is already in the trip when only one idea is close", () => {
+    expect(panelWords("pho hoa")).toEqual([
+      "Already in this trip?",
+      "Phở Hòa",
+      "Added by Ben",
+      "Different place? Keep going.",
+    ]);
   });
 
   it("shows the trip's currency symbol before the cost box", () => {

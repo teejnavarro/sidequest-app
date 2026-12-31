@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUserForPage: mocks.getCurrentUserForPage }));
 vi.mock("@/lib/trips", () => ({ getTripForMember: mocks.getTripForMember }));
-vi.mock("@/lib/ideas", () => ({ getIdeaForMember: mocks.getIdeaForMember }));
+vi.mock("@/lib/ideas", () => ({
+  getIdeaForMember: mocks.getIdeaForMember,
+  listIdeaNamesForMember: async () => [],
+}));
 // Show the form's props as text, so the pages' choices (which values, which currency) can be read.
 vi.mock("@/components/idea-form", () => ({
   IdeaForm: (props: Record<string, unknown>) => <pre data-form>{JSON.stringify(props)}</pre>,

@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useLayoutEffect, useRef, useState } from "react";
 import { createIdeaAction, updateIdeaAction } from "@/app/trips/[tripId]/ideas/actions";
 import type { IdeaFormState, IdeaFormValues } from "@/lib/idea-form-state";
 import { DURATIONS, IDEA_TYPES, currencySymbol } from "@/lib/idea-options";
 import { ChoiceChips, Field, describedBy } from "@/components/form-fields";
+import { SimilarIdeasHint } from "@/components/similar-ideas-hint";
+import type { IdeaName } from "@/lib/similar-ideas";
 import {
   errorClass,
   focusRing,
@@ -13,7 +15,7 @@ import {
 } from "@/components/ui";
 
 type IdeaFormProps =
-  | { mode: "create"; tripId: string; currency: string; values: IdeaFormValues }
+  | { mode: "create"; tripId: string; currency: string; values: IdeaFormValues; ideaNames: IdeaName[] }
   | { mode: "edit"; tripId: string; ideaId: string; currency: string; values: IdeaFormValues };
 
 const placeholder = "placeholder:text-muted";
@@ -25,6 +27,10 @@ export function IdeaForm(props: IdeaFormProps) {
   const initial: IdeaFormState = { errors: {}, values: props.values };
   const [state, formAction, pending] = useActionState(action, initial);
   const { errors, values } = state;
+  const nameBox = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState(values.name);
+  // Next keeps a page you leave, so the box is read again when it returns.
+  useLayoutEffect(() => setTyped(nameBox.current?.value ?? ""), []);
 
   return (
     <form action={formAction} className="grid gap-6" noValidate>
@@ -34,6 +40,8 @@ export function IdeaForm(props: IdeaFormProps) {
       <div className="grid gap-5">
         <Field id="name" label="What's the idea?" error={errors.name}>
           <input
+            ref={nameBox}
+            onChange={(event) => setTyped(event.target.value)}
             id="name"
             name="name"
             type="text"
@@ -44,6 +52,7 @@ export function IdeaForm(props: IdeaFormProps) {
             aria-describedby={describedBy("name", errors.name)}
             className={`${inputClass} ${placeholder}`}
           />
+          {props.mode === "create" ? <SimilarIdeasHint typed={typed} ideas={props.ideaNames} /> : null}
         </Field>
 
         <ChoiceChips

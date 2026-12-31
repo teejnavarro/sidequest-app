@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
 import { idea, ideaVote, scheduleItem, trip, tripMember } from "@/db/trip-schema";
 import type { IdeaInput } from "@/lib/idea-input";
+import type { IdeaName } from "@/lib/similar-ideas";
+import { firstNameOf } from "@/lib/display-name";
 
 // The privacy layer for ideas, next to trips.ts. Same rules: every function checks that the
 // person is a member of the trip inside the same database query, so a stranger can never get
@@ -147,6 +149,20 @@ export async function listIdeasForMember(tripId: string, userId: string): Promis
       desc(idea.id),
     );
   return rows.map(toItem);
+}
+
+// Every idea's name, newest first, for the hint on Add an idea. Scheduled ideas are included
+// on purpose: they are still places the trip has. A person who is not in the trip gets an
+// empty list.
+export async function listIdeaNamesForMember(tripId: string, userId: string): Promise<IdeaName[]> {
+  const rows = await db
+    .select({ id: idea.id, name: idea.name, type: idea.type, addedBy: user.name, day: scheduleItem.day })
+    .from(idea)
+    .innerJoin(user, eq(user.id, idea.createdBy))
+    .leftJoin(scheduleItem, eq(scheduleItem.ideaId, idea.id))
+    .where(and(eq(idea.tripId, tripId), isMemberOf(tripId, userId)))
+    .orderBy(desc(idea.createdAt), desc(idea.id));
+  return rows.map((row) => ({ ...row, addedBy: firstNameOf(row.addedBy) }));
 }
 
 // True when at least one of the trip's ideas is on the schedule, so an empty Ideas tab can
