@@ -7,6 +7,7 @@ import { OfflineTrips } from "@/components/offline/offline-trips";
 import { cardClass, screenClass, skeleton } from "@/components/ui";
 import { savedWhen } from "@/lib/offline/saved-time";
 import { openStore, type StoredRecord } from "@/lib/offline/store";
+import { todayInZone } from "@/lib/trip-dates";
 
 type Screen = { path: string; now: Date; records: StoredRecord[] };
 
@@ -26,9 +27,15 @@ async function readPhone(): Promise<StoredRecord[]> {
   }
 }
 
-// Changes only when there is something new to draw, so a QR picture isn't loaded again.
+// Changes only when there is something new to draw, so a QR picture isn't loaded again. "Today"
+// is the trip's own day, which can turn while the phone's has not.
 const key = ({ now, records }: Screen) =>
-  [now.toDateString(), ...records.map((record) => `${record.trip.id} ${record.savedAt} ${record.detailsErased}`)].join();
+  [
+    now.toDateString(),
+    ...records.map(
+      ({ trip, savedAt, detailsErased }) => `${trip.id} ${savedAt} ${detailsErased} ${todayInZone(trip.timeZone, now)}`,
+    ),
+  ].join();
 
 function Bar({ record, now }: { record: StoredRecord | undefined; now: Date }) {
   let text = "No internet.";
