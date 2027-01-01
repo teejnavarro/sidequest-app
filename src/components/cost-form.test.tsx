@@ -256,9 +256,13 @@ describe("CostForm, another currency", () => {
     expect(html).not.toContain("Use a rate");
     expect(html).not.toContain('id="rate"');
     expect(html).toContain('<select name="currency" aria-label="Currency"');
-    expect([...html.matchAll(/<option value="([A-Z]{3})"/g)].map((match) => match[1])).toEqual(
-      CURRENCIES.map((option) => option.value),
-    );
+    // On a dong trip, because the peso already comes first in the list itself.
+    const listed = CURRENCIES.map((option) => option.value);
+    const dongTrip = form({ currency: "VND", values: filled });
+    expect([...dongTrip.matchAll(/<option value="([A-Z]{3})"/g)].map((match) => match[1])).toEqual([
+      "VND",
+      ...listed.filter((code) => code !== "VND"),
+    ]);
     expect(html).toMatch(/<select name="currency"[^>]*>[^]*?<option value="PHP" selected="">/);
     // Hidden twins keep the four fields in the form either way.
     expect(html).toContain('name="fx" value="rate"');
