@@ -101,6 +101,14 @@ function listLabel(value: string): string | null {
   return TIME_ZONES.find((zone) => zone.value === value)?.label ?? null;
 }
 
+// The label as in the picker, or the raw value when it isn't in the list.
+export function timeZoneFullLabel(value: string): string {
+  return listLabel(value) ?? value;
+}
+export function currencyLabel(value: string): string {
+  return CURRENCIES.find((currency) => currency.value === value)?.label ?? value;
+}
+
 // "Philippines (Manila, Cebu, Davao)" -> "Philippines": just the place name.
 export function timeZonePlace(value: string): string | null {
   const label = listLabel(value);

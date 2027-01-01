@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { leaveTripAction } from "@/app/trips/actions";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { ConfirmForm } from "@/components/confirm-form";
 import { TaskBand, TaskBandLoading } from "@/components/task-band";
 import { cardClass, helpClass, primaryButton, screenClass, skeleton } from "@/components/ui";
@@ -19,7 +20,7 @@ async function LeaveTripContent({ params }: { params: Promise<{ tripId: string }
 
   return (
     <>
-      <TaskBand backHref={`/trips/${trip.id}/edit`} backLabel="Edit trip" title="Leave trip" />
+      <TaskBand backHref={`/trips/${trip.id}/edit`} backLabel={isTripOverAt(trip, new Date()) ? "Trip settings" : "Edit trip"} title="Leave trip" />
       <main className={screenClass}>
         <section className={`${cardClass} gap-4 px-5 py-6`} aria-labelledby="leave-title">
           <h2 id="leave-title" className="text-[19px] wrap-anywhere">
