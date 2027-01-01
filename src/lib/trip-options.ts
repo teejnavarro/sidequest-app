@@ -92,6 +92,19 @@ export const CURRENCIES: CurrencyOption[] = [
   { value: "EUR", label: "Euro (€)" },
   { value: "GBP", label: "British pound (£)" },
   { value: "AED", label: "UAE dirham (AED)" },
+  { value: "KHR", label: "Cambodian riel (៛)" },
+  { value: "LAK", label: "Lao kip (₭)" },
+  { value: "MMK", label: "Myanmar kyat (K)" },
+  { value: "BND", label: "Brunei dollar (B$)" },
+  { value: "MOP", label: "Macanese pataca (MOP)" },
+  { value: "INR", label: "Indian rupee (₹)" },
+  { value: "NPR", label: "Nepalese rupee (Rs)" },
+  { value: "LKR", label: "Sri Lankan rupee (Rs)" },
+  { value: "MVR", label: "Maldivian rufiyaa (MVR)" },
+  { value: "QAR", label: "Qatari riyal (QAR)" },
+  { value: "SAR", label: "Saudi riyal (SAR)" },
+  { value: "TRY", label: "Turkish lira (₺)" },
+  { value: "CAD", label: "Canadian dollar (CA$)" },
 ];
 
 export const DEFAULT_CURRENCY = "PHP";
