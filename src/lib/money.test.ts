@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   allocateLike,
   amountText,
@@ -15,13 +15,41 @@ import {
 } from "./money";
 
 describe("minorDigits", () => {
-  it("knows each currency's decimals", () => {
-    expect(minorDigits("PHP")).toBe(2);
-    expect(minorDigits("USD")).toBe(2);
-    expect(minorDigits("VND")).toBe(0);
-    expect(minorDigits("JPY")).toBe(0);
-    expect(minorDigits("KRW")).toBe(0);
-    expect(minorDigits("IDR")).toBe(0);
+  it.each([
+    ["PHP", 2], ["VND", 0], ["THB", 2], ["SGD", 2], ["MYR", 2], ["IDR", 0], ["JPY", 0], ["KRW", 0], ["TWD", 2],
+    ["HKD", 2], ["CNY", 2], ["AUD", 2], ["NZD", 2], ["USD", 2], ["EUR", 2], ["GBP", 2], ["AED", 2],
+    ["BND", 2], ["MOP", 2], ["INR", 2], ["NPR", 2], ["LKR", 2], ["MVR", 2], ["QAR", 2], ["SAR", 2], ["TRY", 2],
+    ["CAD", 2],
+  ])("gives %s %i decimals", (currency, digits) => {
+    expect(minorDigits(currency)).toBe(digits);
+  });
+});
+
+describe("riel, kip and kyat when the browser's own table says two decimals", () => {
+  beforeEach(() => {
+    vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions").mockReturnValue({
+      maximumFractionDigits: 2,
+    } as Intl.ResolvedNumberFormatOptions);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["KHR", "៛35,000"],
+    ["LAK", "₭35,000"],
+    ["MMK", "K 35,000"],
+  ])("reads and shows %s in whole units", (currency, shown) => {
+    expect({
+      whole: parseAmount("35,000", currency),
+      withDecimals: parseAmount("35,000.50", currency),
+      // Intl puts a non-breaking space after "K".
+      shown: formatMoney(35000, currency).replace(/\s/g, " "),
+    }).toEqual({
+      whole: { ok: true, minor: 35000 },
+      withDecimals: { ok: false, error: "Enter an amount, like 1,250." },
+      shown,
+    });
   });
 });
 
