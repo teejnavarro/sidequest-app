@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddBookingPage from "./new/page";
 import EditBookingPage from "./[bookingId]/edit/page";
 import DeleteBookingPage from "./[bookingId]/delete/page";
@@ -67,9 +67,16 @@ const stay = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends: these pages are for a running trip.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
   mocks.getTripForMember.mockResolvedValue(trip);
   mocks.getBookingForMember.mockResolvedValue(stay);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 // These pages sit outside the trip layout, so each must check for itself (P8).
