@@ -1,4 +1,4 @@
-import type { BookingView, FlightView } from "@/lib/booking-view";
+import type { BookingFacts, BookingView, FlightFacts, StayFacts } from "@/lib/booking-view";
 import { sortKey } from "@/lib/schedule-options";
 import { minutesOnClock, wallClockToInstant } from "@/lib/zoned-time";
 
@@ -41,7 +41,7 @@ function flightKey(at: Date, day: string, tripZone: string): number {
   return clock.day < day ? -0.5 : 1439.5;
 }
 
-function flightRows(view: FlightView, tripZone: string): BookingRow[] {
+function flightRows(view: FlightFacts, tripZone: string): BookingRow[] {
   const { from, to } = view;
   const rows: BookingRow[] = [
     {
@@ -70,7 +70,7 @@ function flightRows(view: FlightView, tripZone: string): BookingRow[] {
   return rows;
 }
 
-function stayRows(view: Extract<BookingView, { kind: "stay" }>): BookingRow[] {
+function stayRows(view: StayFacts): BookingRow[] {
   const minutes = (time: string) => {
     const [hours, mins] = time.split(":").map(Number);
     return hours * 60 + mins + 0.5;
@@ -103,7 +103,7 @@ function stayRows(view: Extract<BookingView, { kind: "stay" }>): BookingRow[] {
 // Every schedule row the bookings make, on the trip's days only. A booking off the trip days
 // still shows on the Bookings tab, just not here.
 export function scheduleRowsFor(
-  bookings: BookingView[],
+  bookings: BookingFacts[],
   tripZone: string,
   tripDays: string[],
 ): BookingRow[] {
@@ -118,8 +118,9 @@ export type DayEntry<T> =
   | { type: "booking"; row: BookingRow };
 
 // One day's schedule items and booking rows in one order: by sort key, items before bookings
-// at the same key, then by when the item was added.
-export function mergeDay<T extends { slot: string; time: string | null; createdAt: Date }>(
+// at the same key, then by when the item was added. Items without that time (the saved copy)
+// keep the order they came in.
+export function mergeDay<T extends { slot: string; time: string | null; createdAt?: Date }>(
   items: T[],
   rows: BookingRow[],
 ): DayEntry<T>[] {
@@ -127,7 +128,7 @@ export function mergeDay<T extends { slot: string; time: string | null; createdA
     ...items.map((item) => ({
       entry: { type: "item", item } as DayEntry<T>,
       key: sortKey(item.slot, item.time),
-      added: item.createdAt.getTime(),
+      added: item.createdAt?.getTime() ?? 0,
     })),
     ...rows.map((row) => ({
       entry: { type: "booking", row } as DayEntry<T>,

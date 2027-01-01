@@ -1,4 +1,4 @@
-import type { BookingView, FlightView } from "@/lib/booking-view";
+import type { BookingFacts, BookingView, FlightView } from "@/lib/booking-view";
 import type { CostDetails } from "@/lib/costs";
 import { DESCRIPTION_MAX, type CostErrors, type CostInput, type CostRaw } from "@/lib/cost-input";
 import { costCategoryOf } from "@/lib/cost-options";
@@ -293,7 +293,7 @@ export type DeleteCostState = { error?: string };
 export type CostPhotoState = { error?: string };
 
 // "Cebu Pacific 5J 5291" for a flight, the place's name for a stay.
-export function bookingTitle(view: BookingView): string {
+export function bookingTitle(view: BookingFacts): string {
   return view.kind === "flight" ? `${view.airline} ${view.flightNumber}` : view.name;
 }
 
