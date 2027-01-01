@@ -43,7 +43,7 @@ export function IdeaCard({
   const approved = idea.approvedAt !== null;
 
   return (
-    <article className={`${cardClass} gap-3 ${approved ? "border-blue-text" : ""}`}>
+    <article className={`${cardClass} gap-3 ${approved ? "border-blue-text!" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h3 className="min-w-0 text-[17px] [overflow-wrap:anywhere]">{idea.name}</h3>
         <span className={`${softTag} gap-1`}>
