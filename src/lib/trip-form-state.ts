@@ -11,6 +11,10 @@ export type TripFormState = {
   values: TripFormValues;
 };
 
+// The owner's "move the last day" form on a trip that is over. `error` belongs under the date
+// box, `formError` to a save that failed.
+export type LastDayFormState = { error?: string; formError?: string; value: string };
+
 export const emptyTripValues: TripFormValues = {
   name: "",
   startDate: "",
