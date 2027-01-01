@@ -439,6 +439,29 @@ describe("signing out while a save is under way", () => {
     expect(await phone.trips()).toEqual([]);
     expect(await phone.person()).toBeNull();
   });
+
+  // Ben's list makes this run erase Maya's trips itself, which must not hide that Ben signed out.
+  it("writes nothing back when the list was being asked for someone new on this phone", async () => {
+    phone = await phoneWith("t1");
+    phone.hasTrip("ben", copyOf("t1"));
+    const { until, release } = held();
+    phone.answers.set("/saved-trips", async () => {
+      await until;
+      return json({ personId: "ben", tripIds: ["t1"] });
+    });
+    const saving = (await phone.app()).begin({ start: true, openTrip: "t1" });
+    await untilAsked(phone.asked, "/saved-trips");
+    expect(phone.asked).toEqual(["/saved-trips"]);
+
+    const store = await phone.openPhoneStore();
+    await store.eraseEverything();
+    store.close();
+    release();
+    await saving;
+    await quiet();
+    expect(await phone.trips()).toEqual([]);
+    expect(await phone.person()).toBeNull();
+  });
 });
 
 describe("which trips are saved", () => {
