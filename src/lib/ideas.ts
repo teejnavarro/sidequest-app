@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, exists, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, notExists, or, sql, type AnyColumn } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
@@ -109,6 +109,24 @@ export function isMemberOf(tripId: string, userId: string) {
       .select({ one: viewer.userId })
       .from(viewer)
       .where(and(eq(viewer.tripId, tripId), eq(viewer.userId, userId), isNull(viewer.leftAt))),
+  );
+}
+
+// True when the trip's last day has not passed in its own time zone at `now`: the database's
+// side of isTripOver. For a statement already on the trip row.
+export function notOverYet(columns: { endDate: AnyColumn; timeZone: AnyColumn }, now: Date) {
+  return sql`${columns.endDate} >= (${now.toISOString()}::timestamptz at time zone ${columns.timeZone})::date`;
+}
+
+// True when the trip exists and is not over. Goes beside isMemberOf in every plan writer,
+// never inside it: costs, payments and people stay open after the trip.
+export function planOpen(tripId: string, now: Date = new Date()) {
+  const open = alias(trip, "open_trip");
+  return exists(
+    db
+      .select({ one: open.id })
+      .from(open)
+      .where(and(eq(open.id, tripId), notOverYet(open, now))),
   );
 }
 
