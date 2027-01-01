@@ -8,7 +8,7 @@ import { sortBookings } from "@/lib/booking-schedule";
 import type { BookingInput, FlightEndInput } from "@/lib/booking-input";
 import type { BookingView, FlightEnd, LoggedCost } from "@/lib/booking-view";
 import { firstNameOf } from "@/lib/display-name";
-import { isMemberOf } from "@/lib/ideas";
+import { isMemberOf, planOpen } from "@/lib/ideas";
 import { timeZonePlace } from "@/lib/trip-options";
 import { placeOf } from "@/lib/web-link";
 import { wallClockToInstant } from "@/lib/zoned-time";
@@ -250,6 +250,7 @@ export async function createBooking(
   tripId: string,
   userId: string,
   input: BookingInput,
+  now: Date = new Date(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
   const f = fields(input);
@@ -286,7 +287,7 @@ export async function createBooking(
           updatedAt: sql<Date>`now()`.as("updated_at"),
         })
         .from(trip)
-        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
+        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId), planOpen(tripId, now))),
     )
     .returning({ id: booking.id });
   return inserted[0]?.id ?? null;
@@ -299,6 +300,7 @@ export async function updateBooking(
   bookingId: string,
   userId: string,
   input: BookingInput,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(booking)
@@ -309,6 +311,7 @@ export async function updateBooking(
         eq(booking.tripId, tripId),
         eq(booking.kind, input.kind),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
       ),
     )
     .returning({ id: booking.id });
@@ -323,6 +326,7 @@ export async function deleteBooking(
   tripId: string,
   bookingId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const [, deleted] = await db.batch([
     db
@@ -334,12 +338,19 @@ export async function deleteBooking(
           eq(cost.tripId, tripId),
           isNull(cost.deletedAt),
           isMemberOf(tripId, userId),
+          // The same moment as the delete below, so a refused delete never trashes the cost.
+          planOpen(tripId, now),
         ),
       ),
     db
       .delete(booking)
       .where(
-        and(eq(booking.id, bookingId), eq(booking.tripId, tripId), isMemberOf(tripId, userId)),
+        and(
+          eq(booking.id, bookingId),
+          eq(booking.tripId, tripId),
+          isMemberOf(tripId, userId),
+          planOpen(tripId, now),
+        ),
       )
       .returning({ id: booking.id }),
   ]);

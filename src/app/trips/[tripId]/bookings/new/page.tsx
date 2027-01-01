@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { emptyBookingValues } from "@/lib/booking-form-state";
 import { timeZonePlace } from "@/lib/trip-options";
 import { BookingForm } from "@/components/booking-form";
@@ -45,6 +46,7 @@ async function AddBookingContent({
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/bookings`);
 
   const kind = kindParam === "stay" ? "stay" : "flight";
 

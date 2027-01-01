@@ -7,9 +7,11 @@ import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { listBookingsForMember } from "@/lib/bookings";
 import { listScheduleForMember } from "@/lib/schedule";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { tripEstimate } from "@/lib/trip-estimate";
 import { EstimateCard } from "@/components/estimate-card";
 import { BookingCard } from "@/components/booking-card";
+import { PlanLockedNote } from "@/components/plan-locked-note";
 import { cardClass, primaryButton, screenClass, skeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bookings | Sidequest" };
@@ -21,6 +23,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  const locked = isTripOverAt(trip, new Date());
 
   const [bookings, schedule] = await Promise.all([
     listBookingsForMember(tripId, user.id),
@@ -32,7 +35,8 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
       currency={trip.currency}
     />
   );
-  const addButton = (
+  const note = locked ? <PlanLockedNote /> : null;
+  const addButton = locked ? null : (
     <Link href={`/trips/${tripId}/bookings/new`} className={`${primaryButton} w-full`}>
       <Plus size={20} weight="bold" aria-hidden="true" />
       Add a booking
@@ -42,16 +46,23 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
   if (bookings.length === 0) {
     return (
       <main className={`${screenClass} flex-1`}>
+        {note}
         {estimate}
         <section className={`${cardClass} justify-items-start gap-3 px-5 py-6`}>
           <span className="grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text">
             <AirplaneTilt size={22} weight="bold" aria-hidden="true" />
           </span>
-          <h2 className="text-[19px]">No bookings yet</h2>
-          <p>Flights and stays, so no one digs through the group chat at the airport.</p>
-          <p className="text-[13px] text-muted">
-            Add one and it shows up on the right day of the schedule.
-          </p>
+          <h2 className="text-[19px]">{locked ? "No bookings" : "No bookings yet"}</h2>
+          {locked ? (
+            <p>Nobody added a flight or stay to this trip.</p>
+          ) : (
+            <>
+              <p>Flights and stays, so no one digs through the group chat at the airport.</p>
+              <p className="text-[13px] text-muted">
+                Add one and it shows up on the right day of the schedule.
+              </p>
+            </>
+          )}
         </section>
         {addButton}
       </main>
@@ -60,9 +71,10 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
 
   return (
     <main className={`${screenClass} flex-1`}>
+      {note}
       {estimate}
       {bookings.map((view) => (
-        <BookingCard key={view.id} view={view} tripId={tripId} />
+        <BookingCard key={view.id} view={view} tripId={tripId} locked={locked} />
       ))}
       {addButton}
     </main>

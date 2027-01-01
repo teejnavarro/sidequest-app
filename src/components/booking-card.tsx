@@ -103,8 +103,17 @@ function StayPanel({ view }: { view: Extract<BookingView, { kind: "stay" }> }) {
   );
 }
 
-// A booking on the Bookings tab. The id lets the schedule link straight to it.
-export function BookingCard({ view, tripId }: { view: BookingView; tripId: string }) {
+// A booking on the Bookings tab. The id lets the schedule link straight to it. With `locked`
+// (the trip is over) it can't be edited; the links to its cost stay.
+export function BookingCard({
+  view,
+  tripId,
+  locked = false,
+}: {
+  view: BookingView;
+  tripId: string;
+  locked?: boolean;
+}) {
   const isFlight = view.kind === "flight";
   const title = bookingTitle(view);
   const line = isFlight
@@ -177,13 +186,15 @@ export function BookingCard({ view, tripId }: { view: BookingView; tripId: strin
         </Link>
       )}
 
-      <Link
-        href={`/trips/${tripId}/bookings/${view.id}/edit`}
-        className={`${smallQuietButton} w-full`}
-      >
-        <PencilSimple size={18} weight="bold" aria-hidden="true" />
-        Edit booking
-      </Link>
+      {locked ? null : (
+        <Link
+          href={`/trips/${tripId}/bookings/${view.id}/edit`}
+          className={`${smallQuietButton} w-full`}
+        >
+          <PencilSimple size={18} weight="bold" aria-hidden="true" />
+          Edit booking
+        </Link>
+      )}
     </section>
   );
 }
