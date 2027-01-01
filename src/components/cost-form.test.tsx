@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { CostForm } from "./cost-form";
 import { emptyCostValues, type CostPerson } from "@/lib/cost-form-state";
+import { CURRENCIES } from "@/lib/trip-options";
 
 // A static render can't run the server action, so a test that needs the state the server
 // sends back (errors) sets `serverState`; every other test gets React's own hook.
@@ -255,7 +256,9 @@ describe("CostForm, another currency", () => {
     expect(html).not.toContain("Use a rate");
     expect(html).not.toContain('id="rate"');
     expect(html).toContain('<select name="currency" aria-label="Currency"');
-    expect(html.match(/<option value="[A-Z]{3}"/g)).toHaveLength(17);
+    expect([...html.matchAll(/<option value="([A-Z]{3})"/g)].map((match) => match[1])).toEqual(
+      CURRENCIES.map((option) => option.value),
+    );
     expect(html).toMatch(/<select name="currency"[^>]*>[^]*?<option value="PHP" selected="">/);
     // Hidden twins keep the four fields in the form either way.
     expect(html).toContain('name="fx" value="rate"');
