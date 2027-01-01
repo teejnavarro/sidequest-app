@@ -1,19 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { eraseThen } from "./erase-then"; // not loaded inside a test: that takes real time, which a replaced clock misses
 
 // Signing out and deleting the account go through eraseThen: the phone is emptied first, and a
 // phone that can't be emptied never stops someone from signing out.
-
-type Options = { erase: () => Promise<unknown>; pause: () => void; resume: () => void };
-
-async function eraseThen<T>(action: () => Promise<T>, options: Options): Promise<T> {
-  let run;
-  try {
-    ({ eraseThen: run } = await import("./erase-then"));
-  } catch (error) {
-    return expect.fail(`src/lib/offline/erase-then.ts can't be loaded: ${error}`);
-  }
-  return run(action, options);
-}
 
 // What is true on the phone, as the action sees it.
 function phone(erase: () => Promise<unknown>) {
@@ -35,9 +24,7 @@ function phone(erase: () => Promise<unknown>) {
   };
 }
 
-beforeEach(async () => {
-  // Load it before the clock is replaced; a missing file is reported by the test itself.
-  await import("./erase-then").catch(() => null);
+beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {

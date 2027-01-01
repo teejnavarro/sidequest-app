@@ -68,6 +68,13 @@ async function quiet() {
   for (let turn = 0; turn < 300; turn++) await new Promise((resolve) => setImmediate(resolve));
 }
 
+// Waits until this address is the last one the phone asked for, however busy the computer is. If it
+// never is, the caller's own check says what was asked instead.
+async function untilAsked(asked: string[], path: string) {
+  const giveUp = performance.now() + 4000;
+  while (asked.at(-1) !== path && performance.now() < giveUp) await new Promise((resolve) => setImmediate(resolve));
+}
+
 function held() {
   let release = () => {};
   const until = new Promise<void>((resolve) => {
@@ -330,7 +337,7 @@ describe("a failed request erases nothing", () => {
     phone.clock.now = START + 20 * MINUTE;
     const app = await phone.app();
     const waiting = app.begin({ start: true });
-    await quiet();
+    await untilAsked(phone.asked, "/saved-trips");
     expect(phone.asked).toEqual(["/saved-trips"]);
     vi.advanceTimersByTime(20_000);
     await waiting;
@@ -419,7 +426,7 @@ describe("signing out while a save is under way", () => {
       return answer();
     });
     const saving = (await phone.app()).begin({ start: true, openTrip: "t1" });
-    await quiet();
+    await untilAsked(phone.asked, path);
     expect(phone.asked.at(-1)).toBe(path);
 
     const store = await phone.openPhoneStore();
@@ -459,7 +466,7 @@ describe("which trips are saved", () => {
     });
     const app = await phone.app();
     const calls = [app.begin({ start: true })];
-    await quiet();
+    await untilAsked(phone.asked, "/saved-trips");
     expect(phone.asked).toEqual(["/saved-trips"]);
     calls.push(app.begin({ openTrip: "t1" }), app.begin({ openTrip: "t2" }));
     release();
