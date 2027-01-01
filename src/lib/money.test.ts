@@ -25,7 +25,7 @@ describe("minorDigits", () => {
   });
 });
 
-describe("riel, kip and kyat when the browser's own table says two decimals", () => {
+describe("rupiah, riel, kip and kyat when the browser's own table says two decimals", () => {
   beforeEach(() => {
     vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions").mockReturnValue({
       maximumFractionDigits: 2,
@@ -36,6 +36,7 @@ describe("riel, kip and kyat when the browser's own table says two decimals", ()
   });
 
   it.each([
+    ["IDR", "Rp 35,000"],
     ["KHR", "៛35,000"],
     ["LAK", "₭35,000"],
     ["MMK", "K 35,000"],
@@ -43,7 +44,7 @@ describe("riel, kip and kyat when the browser's own table says two decimals", ()
     expect({
       whole: parseAmount("35,000", currency),
       withDecimals: parseAmount("35,000.50", currency),
-      // Intl puts a non-breaking space after "K".
+      // Intl puts a non-breaking space after "Rp" and "K".
       shown: formatMoney(35000, currency).replace(/\s/g, " "),
     }).toEqual({
       whole: { ok: true, minor: 35000 },
