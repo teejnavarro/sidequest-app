@@ -18,18 +18,14 @@ export type LoggedCost = {
   paidBy: { firstName: string; isYou: boolean };
 };
 
-type Shared = {
+// What a booking says about the trip itself. The saved copy on a phone holds these and no more.
+type Facts = {
   id: string;
   reference: string | null;
   notes: string | null;
-  pricePerPerson: number | null; // whole units of priceCurrency
-  priceCurrency: string | null;
-  updatedBy: string; // first name only
-  createdAt: Date;
-  logged: LoggedCost | null;
 };
 
-export type FlightView = Shared & {
+export type FlightFacts = Facts & {
   kind: "flight";
   airline: string;
   flightNumber: string;
@@ -38,7 +34,7 @@ export type FlightView = Shared & {
   durationMinutes: number;
 };
 
-export type StayView = Shared & {
+export type StayFacts = Facts & {
   kind: "stay";
   name: string;
   link: string | null; // opens the place, usually in Google Maps
@@ -47,5 +43,19 @@ export type StayView = Shared & {
   checkOut: { day: string; time: string | null };
   nights: number;
 };
+
+export type BookingFacts = FlightFacts | StayFacts;
+
+type Shared = {
+  pricePerPerson: number | null; // whole units of priceCurrency
+  priceCurrency: string | null;
+  updatedBy: string; // first name only
+  createdAt: Date;
+  logged: LoggedCost | null;
+};
+
+export type FlightView = FlightFacts & Shared;
+
+export type StayView = StayFacts & Shared;
 
 export type BookingView = FlightView | StayView;
