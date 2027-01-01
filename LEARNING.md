@@ -1215,7 +1215,7 @@ told that.
 
 ### Today depends on where you are
 
-When it is Wednesday in Manila, it is still Tuesday in Los Angeles. A trip ends when the day after its last
+On Wednesday morning in Manila, it is still Tuesday in Los Angeles. A trip ends when the day after its last
 day begins in the trip's own time zone, not in yours and not the server's. That is why each trip stores a
 time zone. The same rule is written twice, once for the screens and once for the database, and a test
 checks that both agree one second before midnight and at midnight, for every zone in the list.
