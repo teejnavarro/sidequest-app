@@ -11,6 +11,7 @@ import { mergeDay, scheduleRowsFor, type BookingRow } from "@/lib/booking-schedu
 import { tripDays } from "@/lib/schedule-options";
 import { todayInZone } from "@/lib/trip-dates";
 import { DragHandle } from "@/components/drag-handle";
+import { SavedNote } from "@/components/offline/saved-note";
 import { ScrollToToday } from "@/components/scroll-to-today";
 import { BookingRowContent, bookingRowClass, ItemRowContent, itemRowClass } from "@/components/schedule-rows";
 import {
@@ -128,6 +129,7 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
 
   return (
     <main className={`${screenClass} flex-1`}>
+      <SavedNote tripId={tripId} />
       {days.map((day) => (
         <DayCard
           key={day.day}

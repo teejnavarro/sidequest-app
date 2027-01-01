@@ -9,6 +9,7 @@ import { timeZoneLabel, timeZoneOffset } from "@/lib/trip-options";
 import { Band } from "@/components/band";
 import { FaceFan } from "@/components/face-fan";
 import { FaceStack } from "@/components/face-stack";
+import { SaveThisTrip } from "@/components/offline/save-this-trip";
 import { TripTabs } from "@/components/trip-tabs";
 import { amberTag, linkClass, skeleton } from "@/components/ui";
 
@@ -92,6 +93,7 @@ async function TripShell({
       </div>
       <div className="flex flex-1 flex-col">{children}</div>
       <TripTabs tripId={trip.id} />
+      <SaveThisTrip tripId={trip.id} />
     </div>
   );
 }
