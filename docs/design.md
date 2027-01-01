@@ -130,7 +130,7 @@ Short and plain. Buttons start with a verb ("Log a cost"). Sentence case. Say "Y
 
 The screens should feel specific to friends planning a trip, not like a generic app. The owner approved these in Lavish, including the build details on 2026-11-04, and the color table above already shows the new header and amber values. Layouts stay fluid and are checked on a real iPhone and Samsung.
 
-- **U1 Trip header:** about 205px tall on a phone. Back link and a small pencil for Edit trip, the trip name, then a pin icon with "China · Nov 3–6, 2026 · GMT+8" (with no destination: no pin, and "Nov 3–6, 2026 · GMT+8 Philippines"). Faces with "3 going", or "Just you so far" when alone. These replace the Owner line. Invite people is the one pill.
+- **U1 Trip header:** about 205px tall on a phone. Back link and a small pencil for Edit trip (a gear for Trip settings once the trip is over), the trip name, then a pin icon with "China · Nov 3–6, 2026 · GMT+8" (with no destination: no pin, and "Nov 3–6, 2026 · GMT+8 Philippines"). Faces with "3 going", or "Just you so far" when alone. These replace the Owner line. Invite people is the one pill.
 - **U2 Trip time:** a tag saying "In 12 days", "Tomorrow", "Day 2 of 4", "Today" (one-day trips) or "Trip's over", worked out from the stored dates in the trip's own time zone. Amber on the trip header, soft blue on trip cards.
 - **U3 My trips card:** the first card really overlaps the band, as Parts says. "You + 2", or "Just you so far", sits beside the faces.
 - **U4 New trip form:** fields grouped as The trip, When and Details. Trip name shows example hint text. Dates are labelled Leaving and Back, and sit side by side from 360px wide (stacked below that). Destination is labelled "Where to? (optional)". A live route line appears once dates are set. New trip and Profile get the band.
@@ -284,3 +284,16 @@ Reference: `.lavish/bookings-costs-alignment.html` (in the `feature/bookings-cos
 - **Three versions by size:** large (thin dashes and the plane), medium (thicker dashes and a bigger plane, for the icon on a phone's home screen) and small (one solid S, because dashes blur). The browser tab uses the small one without the plane.
 - **Next to the name:** on the homepage band, the map without its blue square, 34px wide, left of "Sidequest" with a 10px gap. On the invite page, the icon with its blue square and rounded corners, 36px, left of "Sidequest" with the same gap. It is decoration, so screen readers skip it and hear only the name.
 - **On the phone:** the name under the icon is "Sidequest". It opens on My trips, with no browser bar, and the band color around it.
+
+## Finished trips (SQ-054, owner-approved in Lavish 2026-12-27)
+
+From the day after a trip's last day its plan and details can be read but not changed. Costs, payments and people look and work as before.
+
+- **Trip header:** the pencil becomes a gear (`GearSix`, 20px) with the label "Trip settings". The amber tag says "Trip's over".
+- **The note:** first thing on Schedule, Ideas and Bookings: the `chip` note (12px corners, 13px text) with `LockSimple` in `blue-text`, "This trip is over, so the plan can't be changed. You can still add and edit costs."
+- **Schedule:** the same day cards, but items are plain text: no link and no drag handle. Booking rows stay links to their card. No "Add to schedule". Empty days and "Needs a new day" stay.
+- **Ideas:** votes are plain numbers beside a muted thumbs up and thumbs down, read aloud as "3 thumbs up, 0 thumbs down". No Edit, Approve, Move back, Schedule it or "Add an idea". Chips, search, maps and Notes stay. With no ideas: the lightbulb circle, "No ideas", "Nobody added an idea to this trip." With all of them scheduled: the lightbulb circle, "Every idea is on the schedule.", "You'll find them on the Schedule tab."
+- **Bookings:** no "Edit booking" and no "Add a booking". "Log this as a paid cost" and "See cost" stay. With none: the plane circle, "No bookings", "Nobody added a flight or stay to this trip."
+- **Trip settings** (the Edit trip address): the same note, "This trip is over, so its details can't be changed." plus, for the owner, "You can still move its last day." and, for others, "Only Ana, who owns it, can move its last day." Then one card of rows, muted 13px name on the left and bold value on the right: Trip name, Where (left out when empty), Dates, Time zone, Main currency. The owner gets a second card, "Was the trip longer?", "Move the last day to today or later, and everyone can change the plan again until that day ends.", the "Back" day box and one amber "Save last day". A day that isn't later shows "Pick a day after May 12, 2027." under the box. Delete trip or Leave trip stays at the bottom as a red text link.
+- **Leave trip:** the back link says "Trip settings".
+- **A page left open when the trip ended:** a refused change shows "This trip is over, so the plan can't be changed." where that form or button shows its errors, and what was typed stays.
