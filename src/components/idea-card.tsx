@@ -7,6 +7,8 @@ import {
   Coins,
   MapPin,
   PencilSimple,
+  ThumbsDown,
+  ThumbsUp,
 } from "@phosphor-icons/react/dist/ssr";
 import { ApproveButton } from "@/components/approve-button";
 import { Face } from "@/components/face";
@@ -22,18 +24,22 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 // One idea. The map button and map are always in sight. Notes and Edit open inside the card, so the
 // list stays short. Edit is
 // only shown to the person who added the idea and to the trip owner; hiding it is a
-// courtesy, because the database decides who may really change an idea.
+// courtesy, because the database decides who may really change an idea. `locked` (the trip is
+// over) leaves nothing to tap but reading: votes become plain counts.
 export function IdeaCard({
   idea,
   tripId,
   canChange,
+  locked = false,
 }: {
   idea: IdeaItem;
   tripId: string;
   canChange: boolean;
+  locked?: boolean;
 }) {
   const type = ideaTypeOf(idea.type);
-  const hasMore = Boolean(idea.notes || canChange);
+  const editable = canChange && !locked;
+  const hasMore = Boolean(idea.notes || editable);
   const approved = idea.approvedAt !== null;
 
   return (
@@ -89,33 +95,48 @@ export function IdeaCard({
             />
           </summary>
           {idea.notes ? <p className="text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{idea.notes}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            {canChange ? (
+          {editable ? (
+            <div className="flex flex-wrap gap-2">
               <Link href={`/trips/${tripId}/ideas/${idea.id}/edit`} className={smallQuietButton}>
                 <PencilSimple size={18} weight="bold" aria-hidden="true" />
                 Edit idea
               </Link>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </details>
       ) : null}
 
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <VoteButtons
-          tripId={tripId}
-          ideaId={idea.id}
-          initial={{ up: idea.up, down: idea.down, myVote: idea.myVote }}
-        />
-        <div className="flex flex-wrap items-start gap-2">
-          {approved ? (
-            <Link href={`/trips/${tripId}/schedule/add?idea=${idea.id}`} className={smallQuietButton}>
-              <CalendarPlus size={18} weight="bold" aria-hidden="true" />
-              Schedule it
-            </Link>
-          ) : null}
-          <ApproveButton tripId={tripId} ideaId={idea.id} approved={approved} />
+      {locked ? (
+        <p className="flex gap-3.5 text-sm font-bold tabular-nums">
+          {[
+            { Thumb: ThumbsUp, count: idea.up },
+            { Thumb: ThumbsDown, count: idea.down },
+          ].map(({ Thumb, count }, index) => (
+            <span key={index} aria-hidden="true" className="inline-flex items-center gap-1.5">
+              <Thumb size={18} weight="bold" className="text-muted" />
+              {count}
+            </span>
+          ))}
+          <span className="sr-only">{`${idea.up} thumbs up, ${idea.down} thumbs down`}</span>
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <VoteButtons
+            tripId={tripId}
+            ideaId={idea.id}
+            initial={{ up: idea.up, down: idea.down, myVote: idea.myVote }}
+          />
+          <div className="flex flex-wrap items-start gap-2">
+            {approved ? (
+              <Link href={`/trips/${tripId}/schedule/add?idea=${idea.id}`} className={smallQuietButton}>
+                <CalendarPlus size={18} weight="bold" aria-hidden="true" />
+                Schedule it
+              </Link>
+            ) : null}
+            <ApproveButton tripId={tripId} ideaId={idea.id} approved={approved} />
+          </div>
         </div>
-      </div>
+      )}
 
       <p className="flex items-center gap-2 text-[13px] text-muted [overflow-wrap:anywhere]">
         <Face userId={idea.addedBy.id} name={idea.addedBy.name} image={idea.addedBy.image} size={22} decorative />

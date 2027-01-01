@@ -223,6 +223,7 @@ export async function createIdea(
   tripId: string,
   userId: string,
   input: IdeaInput,
+  now: Date = new Date(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
   const cost = input.costPerPerson;
@@ -250,7 +251,7 @@ export async function createIdea(
           updatedAt: sql<Date>`now()`.as("updated_at"),
         })
         .from(trip)
-        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
+        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId), planOpen(tripId, now))),
     )
     .returning({ id: idea.id });
   return inserted[0]?.id ?? null;
@@ -264,6 +265,7 @@ export async function updateIdea(
   ideaId: string,
   userId: string,
   input: IdeaInput,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const cost = input.costPerPerson;
   const updated = await db
@@ -287,6 +289,7 @@ export async function updateIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         mayChange(userId),
       ),
     )
@@ -300,6 +303,7 @@ export async function deleteIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const deleted = await db
     .delete(idea)
@@ -308,6 +312,7 @@ export async function deleteIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         mayChange(userId),
       ),
     )
@@ -327,11 +332,14 @@ export async function setVote(
   ideaId: string,
   userId: string,
   choice: 1 | -1,
+  now: Date = new Date(),
 ): Promise<VoteResult | null> {
+  // One condition for all three statements: a refused vote also reads nothing back.
   const ideaInTrip = and(
     eq(idea.id, ideaId),
     eq(idea.tripId, tripId),
     isMemberOf(tripId, userId),
+    planOpen(tripId, now),
   );
   const removed = await db
     .delete(ideaVote)
@@ -374,6 +382,7 @@ export async function approveIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(idea)
@@ -383,6 +392,7 @@ export async function approveIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         isNull(idea.approvedAt),
       ),
     )
@@ -396,6 +406,7 @@ export async function unapproveIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(idea)
@@ -405,6 +416,7 @@ export async function unapproveIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         sql`${idea.approvedAt} is not null`,
         notScheduled,
       ),
