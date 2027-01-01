@@ -3,7 +3,7 @@ import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
 import { idea, scheduleItem, trip } from "@/db/trip-schema";
-import { isMemberOf, notScheduled } from "@/lib/ideas";
+import { isMemberOf, notScheduled, planOpen } from "@/lib/ideas";
 import type { ScheduleInput } from "@/lib/schedule-input";
 import { compareItems } from "@/lib/schedule-options";
 
@@ -154,6 +154,7 @@ export async function addIdeaToSchedule(
   tripId: string,
   userId: string,
   input: IdeaScheduleInput,
+  now: Date = new Date(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
   const inserted = await db
@@ -179,6 +180,7 @@ export async function addIdeaToSchedule(
             eq(idea.id, input.ideaId),
             eq(idea.tripId, tripId),
             isMemberOf(tripId, userId),
+            planOpen(tripId, now),
             isNotNull(idea.approvedAt),
             notScheduled,
           ),
@@ -195,6 +197,7 @@ export async function addNewItem(
   tripId: string,
   userId: string,
   input: NewScheduleInput,
+  now: Date = new Date(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
   const inserted = await db
@@ -215,7 +218,7 @@ export async function addNewItem(
           updatedAt: sql<Date>`now()`.as("updated_at"),
         })
         .from(trip)
-        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
+        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId), planOpen(tripId, now))),
     )
     .returning({ id: scheduleItem.id });
   return inserted[0]?.id ?? null;
@@ -230,6 +233,7 @@ export async function moveScheduleItem(
   itemId: string,
   userId: string,
   input: ScheduleInput,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const when = { day: input.day, slot: input.slot, time: input.time, updatedBy: userId };
   const updated = await db
@@ -240,6 +244,7 @@ export async function moveScheduleItem(
         eq(scheduleItem.id, itemId),
         eq(scheduleItem.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         input.kind === "new" ? isNull(scheduleItem.ideaId) : isNotNull(scheduleItem.ideaId),
       ),
     )
@@ -255,6 +260,7 @@ export async function setScheduleItemDay(
   itemId: string,
   userId: string,
   day: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(scheduleItem)
@@ -264,6 +270,7 @@ export async function setScheduleItemDay(
         eq(scheduleItem.id, itemId),
         eq(scheduleItem.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
       ),
     )
     .returning({ id: scheduleItem.id });
@@ -277,6 +284,7 @@ export async function removeScheduleItem(
   tripId: string,
   itemId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const deleted = await db
     .delete(scheduleItem)
@@ -285,6 +293,7 @@ export async function removeScheduleItem(
         eq(scheduleItem.id, itemId),
         eq(scheduleItem.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
       ),
     )
     .returning({ id: scheduleItem.id });

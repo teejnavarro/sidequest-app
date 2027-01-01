@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { isPlanLocked } from "@/lib/plan-lock";
+import { isTripOverAt, PLAN_LOCKED } from "@/lib/trip-dates";
 import { getTripForMember } from "@/lib/trips";
 import {
   addIdeaToSchedule,
@@ -67,16 +69,18 @@ export async function addToScheduleAction(
     const trip = await getTripForMember(tripId, user.id);
     // A person who is not in the trip adds nothing; the same redirect follows either way.
     if (trip) {
+      // Before the day check: after a date change the chosen day may have left the trip.
+      if (isTripOverAt(trip, new Date())) return { errors: { form: PLAN_LOCKED }, values };
       const result = validateScheduleInput(
         values,
         tripDays(trip.startDate, trip.endDate).map((d) => d.day),
       );
       if (!result.ok) return { errors: result.errors, values };
-      if (result.value.kind === "idea") {
-        await addIdeaToSchedule(tripId, user.id, result.value);
-      } else {
-        await addNewItem(tripId, user.id, result.value);
-      }
+      const id =
+        result.value.kind === "idea"
+          ? await addIdeaToSchedule(tripId, user.id, result.value)
+          : await addNewItem(tripId, user.id, result.value);
+      if (!id && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
       target = dayAddress(tripId, result.value.day);
     }
   } catch {
@@ -105,6 +109,8 @@ export async function moveScheduleItemAction(
       getTripForMember(tripId, user.id),
       getScheduleItemForMember(tripId, itemId, user.id),
     ]);
+    // Before the item check, so an old tab hears why even when the item is gone too.
+    if (trip && isTripOverAt(trip, new Date())) return { errors: { form: PLAN_LOCKED }, values: typed };
     // Not in the trip, or no such item: nothing changes, and the page shows the schedule.
     if (trip && item) {
       // The kind comes from the saved item, never from the form.
@@ -114,7 +120,10 @@ export async function moveScheduleItemAction(
         tripDays(trip.startDate, trip.endDate).map((d) => d.day),
       );
       if (!result.ok) return { errors: result.errors, values: typed };
-      await moveScheduleItem(tripId, itemId, user.id, result.value);
+      const moved = await moveScheduleItem(tripId, itemId, user.id, result.value);
+      if (!moved && (await isPlanLocked(tripId, user.id))) {
+        return { errors: { form: PLAN_LOCKED }, values: typed };
+      }
       target = dayAddress(tripId, result.value.day);
     }
   } catch {
@@ -139,10 +148,13 @@ export async function moveItemToDayAction(
   try {
     const trip = await getTripForMember(tripId, user.id);
     if (!trip) return { error: SAVE_FAILED };
+    if (isTripOverAt(trip, new Date())) return { error: PLAN_LOCKED };
     if (!tripDays(trip.startDate, trip.endDate).some((option) => option.day === day)) {
       return { error: "That day isn't in the trip anymore." };
     }
-    if (!(await setScheduleItemDay(tripId, itemId, user.id, day))) return { error: SAVE_FAILED };
+    if (!(await setScheduleItemDay(tripId, itemId, user.id, day))) {
+      return { error: (await isPlanLocked(tripId, user.id)) ? PLAN_LOCKED : SAVE_FAILED };
+    }
   } catch {
     return { error: SAVE_FAILED };
   }
@@ -171,7 +183,8 @@ export async function removeScheduleItemAction(
     // Read first only to know which day to return to.
     const item = await getScheduleItemForMember(tripId, itemId, user.id);
     if (item) address = dayAddress(tripId, item.day);
-    await removeScheduleItem(tripId, itemId, user.id);
+    const removed = await removeScheduleItem(tripId, itemId, user.id);
+    if (!removed && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
   } catch {
     return { error: SAVE_FAILED };
   }

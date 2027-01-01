@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { listApprovedUnscheduled } from "@/lib/schedule";
 import { tripDays } from "@/lib/schedule-options";
 import { emptyScheduleValues } from "@/lib/schedule-form-state";
@@ -49,6 +50,7 @@ async function AddToScheduleContent({
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/schedule`);
 
   const ideas = await listApprovedUnscheduled(tripId, user.id);
   const picked = typeof ideaParam === "string" && ideas.some((idea) => idea.id === ideaParam) ? ideaParam : "";
