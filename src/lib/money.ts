@@ -4,10 +4,13 @@
 
 const MAX_MAJOR_UNITS = 1_000_000_000;
 
-// How many decimals the currency uses (PHP 2, VND 0, JPY 0, KRW 0). IDR is forced to 0:
-// the standard says 2, but no one pays in sen.
+// Forced to no decimals: the standard gives these two, but nobody pays in their smaller
+// units, and engines disagree, so relying on Intl could read an amount as 100 times too much.
+const NO_DECIMALS = ["IDR", "KHR", "LAK", "MMK"];
+
+// How many decimals the currency uses (PHP 2, VND 0, JPY 0, KRW 0).
 export function minorDigits(currency: string): number {
-  if (currency === "IDR") return 0;
+  if (NO_DECIMALS.includes(currency)) return 0;
   try {
     return (
       new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
@@ -79,6 +82,16 @@ const UNIT_NAMES: Record<string, string> = {
   JPY: "yen",
   KRW: "won",
   IDR: "rupiah",
+  KHR: "riel",
+  LAK: "kip",
+  MMK: "kyat",
+  MOP: "avo",
+  INR: "paisa",
+  NPR: "paisa",
+  MVR: "laari",
+  QAR: "dirham",
+  SAR: "halala",
+  TRY: "kuruş",
 };
 export function minorUnitName(currency: string): string {
   return UNIT_NAMES[currency] ?? (minorDigits(currency) === 2 ? "cent" : "unit");
