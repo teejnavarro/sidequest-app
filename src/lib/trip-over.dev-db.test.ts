@@ -93,9 +93,6 @@ describe("when a trip is over, on the dev database", () => {
     ["still open one second before midnight after its last day", -1000, false],
     ["over at midnight after its last day", 0, true],
   ])("is %s in every zone, for the database and for the tag alike", async (_label, offset, over) => {
-    expect(tripDates.isTripOverAt).toBeTypeOf("function");
-    expect(ideas.planOpen).toBeTypeOf("function");
-
     const moments = TIME_ZONES.map(({ value: zone }) => ({
       zone,
       now: new Date(wallClockToInstant(NEXT_DAY, "00:00", zone).getTime() + offset),

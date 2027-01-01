@@ -21,6 +21,7 @@ const RUN = crypto.randomUUID();
 const OWNER = `${ID_PREFIX}owner-${RUN}`;
 const MEMBER = `${ID_PREFIX}member-${RUN}`;
 const STRANGER = `${ID_PREFIX}stranger-${RUN}`;
+const LATECOMER = `${ID_PREFIX}latecomer-${RUN}`;
 
 // Running while a test sets things up; `endTrip` then moves the last day into the past.
 const tripInput = {
@@ -75,13 +76,16 @@ describe("a trip that is over, on the dev database", () => {
   let schedule: typeof import("./schedule");
   let bookings: typeof import("./bookings");
   let costs: typeof import("./costs");
+  let payments: typeof import("./payments");
   let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
   let orm: typeof import("drizzle-orm");
 
   async function cleanUp() {
     const { db } = dbModule;
     const { like } = orm;
-    // Costs first: they point at member rows with no cascade. A trip takes the rest with it.
+    // Payments and costs first: they point at member rows with no cascade. A trip takes the rest
+    // with it.
+    await db.delete(schema.payment).where(like(schema.payment.createdBy, `${ID_PREFIX}%`));
     await db.delete(schema.cost).where(like(schema.cost.createdBy, `${ID_PREFIX}%`));
     await db.delete(schema.trip).where(like(schema.trip.ownerId, `${ID_PREFIX}%`));
     await db.delete(schema.user).where(like(schema.user.id, `${ID_PREFIX}%`));
@@ -96,6 +100,7 @@ describe("a trip that is over, on the dev database", () => {
     schedule = await import("./schedule");
     bookings = await import("./bookings");
     costs = await import("./costs");
+    payments = await import("./payments");
     schema = {
       ...(await import("@/db/trip-schema")),
       ...(await import("@/db/auth-schema")),
@@ -104,9 +109,9 @@ describe("a trip that is over, on the dev database", () => {
 
     await cleanUp();
     await dbModule.db.insert(schema.user).values(
-      [OWNER, MEMBER, STRANGER].map((id, index) => ({
+      [OWNER, MEMBER, STRANGER, LATECOMER].map((id, index) => ({
         id,
-        name: ["Maya Test", "Ben Test", "Cho Test"][index],
+        name: ["Maya Test", "Ben Test", "Cho Test", "Lia Test"][index],
         email: `${id}@example.test`,
       })),
     );
@@ -117,6 +122,7 @@ describe("a trip that is over, on the dev database", () => {
     await cleanUp();
     const { like } = orm;
     const { db } = dbModule;
+    expect(await db.select().from(schema.payment).where(like(schema.payment.createdBy, `${ID_PREFIX}%`))).toEqual([]);
     expect(await db.select().from(schema.cost).where(like(schema.cost.createdBy, `${ID_PREFIX}%`))).toEqual([]);
     expect(await db.select().from(schema.trip).where(like(schema.trip.ownerId, `${ID_PREFIX}%`))).toEqual([]);
     expect(await db.select().from(schema.user).where(like(schema.user.id, `${ID_PREFIX}%`))).toEqual([]);
@@ -137,9 +143,8 @@ describe("a trip that is over, on the dev database", () => {
     return row;
   }
 
-  async function addCost(tripId: string, bookingId: string | null = null) {
-    const spotId = (await trips.listTripMembers(tripId, OWNER)).find((person) => person.id === OWNER)!.spotId;
-    const input = {
+  function costInput(spotId: string) {
+    return {
       description: "Cottage stay",
       amount: 520000,
       paidBy: spotId,
@@ -148,8 +153,13 @@ describe("a trip that is over, on the dev database", () => {
       shares: [{ spotId, amount: 520000, originalAmount: null }],
       money: { kind: "trip" as const },
     };
+  }
+
+  async function addCost(tripId: string, bookingId: string | null = null) {
+    const spotId = (await trips.listTripMembers(tripId, OWNER)).find((person) => person.id === OWNER)!.spotId;
     const id = `${ID_PREFIX}cost-${crypto.randomUUID()}`;
-    expect(await costs.createCost(tripId, OWNER, id, input, "keep", bookingId)).toBe("ok");
+    expect(await costs.createCost(tripId, OWNER, id, costInput(spotId), "keep", bookingId)).toBe("ok");
+    return id;
   }
 
   // Every row a plan change could touch, logged costs included.
@@ -317,6 +327,89 @@ describe("a trip that is over, on the dev database", () => {
     });
   });
 
+  it("still lets people settle costs and payments, and come, go and be managed", async () => {
+    const tripId = await runningTrip();
+    const bookingId = await addBooking(tripId);
+    await endTrip(tripId);
+    expect(await ideas.createIdea(tripId, OWNER, ideaInput)).toBeNull(); // the plan really is locked
+
+    const people = async (who = OWNER) =>
+      Object.fromEntries((await trips.listTripMembers(tripId, who)).map((person) => [person.name, person.spotId]));
+    const costRow = async (id: string) =>
+      (await dbModule.db.select().from(schema.cost).where(orm.eq(schema.cost.id, id)))[0];
+    const spots = await people();
+    const [ownerSpot, memberSpot] = [spots["Maya Test"], spots["Ben Test"]];
+
+    // Costs, one of them logged from the booking.
+    expect(await costRow(await addCost(tripId, bookingId))).toMatchObject({ bookingId, deletedAt: null });
+    const costId = await addCost(tripId);
+    const opened = (await costs.getCostForMember(tripId, costId, MEMBER))!;
+    const changed = { ...costInput(ownerSpot), description: "Changed" };
+    expect(await costs.updateCost(tripId, costId, MEMBER, changed, opened.updatedAt)).toMatchObject({ ok: true });
+    expect(await costs.setCostPhotoForMember(tripId, costId, MEMBER, "cost-photos/made-up.jpg")).toMatchObject({ ok: true });
+    expect(await costs.deleteCost(tripId, costId, MEMBER)).toBe(true);
+    expect((await costRow(costId)).deletedAt).not.toBeNull();
+    expect(await costs.restoreCost(tripId, costId, MEMBER)).toBe(true);
+    expect(await costRow(costId)).toMatchObject({
+      description: "Changed",
+      photoPath: "cost-photos/made-up.jpg",
+      deletedAt: null,
+    });
+    // Off again: no such file exists, and deleting the trip below would ask the photo store for it.
+    await costs.setCostPhotoForMember(tripId, costId, MEMBER, null);
+
+    // Payments.
+    const paymentId = `${ID_PREFIX}payment-${RUN}`;
+    const paymentIds = async () =>
+      (await dbModule.db.select().from(schema.payment).where(orm.eq(schema.payment.tripId, tripId))).map((row) => row.id);
+    expect(
+      await payments.recordPayment({
+        tripId,
+        paymentId,
+        fromSpot: memberSpot,
+        toSpot: ownerSpot,
+        amount: 5000,
+        method: "gcash",
+        receiptPath: null,
+        userId: MEMBER,
+      }),
+    ).toBe("ok");
+    expect(await paymentIds()).toEqual([paymentId]);
+    expect(await payments.deletePayment(tripId, paymentId, MEMBER)).toEqual({ receiptPath: null });
+    expect(await paymentIds()).toEqual([]);
+
+    // Guests: one renamed and removed, one whose spot is taken over by link.
+    expect(await trips.addGuest(tripId, MEMBER, "Dana")).toBe("ok");
+    const dana = (await people()).Dana;
+    expect(await trips.renameGuest(tripId, dana, MEMBER, "Dani")).toBe("ok");
+    expect((await people()).Dani).toBe(dana);
+    expect(await trips.removeGuest(tripId, dana, MEMBER)).toBe("ok");
+    expect(await trips.addGuest(tripId, MEMBER, "Eli")).toBe("ok");
+    const eli = (await people()).Eli;
+
+    const code = (await trips.getInviteCodeForMember(tripId, MEMBER))!;
+    expect(await trips.joinTripByInviteCode(code, LATECOMER, eli)).toEqual({ tripId });
+    expect(await trips.joinTripByInviteCode(code, STRANGER)).toEqual({ tripId });
+    const joined = await people();
+    expect(joined).toEqual({
+      "Maya Test": ownerSpot,
+      "Ben Test": memberSpot,
+      "Lia Test": eli,
+      "Cho Test": expect.any(String),
+    });
+
+    // Managing people: a new link, a removal, a new owner, someone leaving, and the trip itself.
+    expect(await trips.resetInviteCode(tripId, OWNER)).toBe(true);
+    expect(await trips.getTripByInviteCode(code)).toBeNull();
+    expect(await trips.removeMember(tripId, joined["Cho Test"], OWNER)).toBe(true);
+    expect(await trips.transferOwnership(tripId, memberSpot, OWNER)).toBe(true);
+    expect((await tripRow(tripId)).ownerId).toBe(MEMBER);
+    expect(await trips.leaveTrip(tripId, OWNER)).toBe("ok");
+    expect(await people(MEMBER)).toEqual({ "Ben Test": memberSpot, "Lia Test": eli });
+    expect(await trips.deleteTripForOwner(tripId, MEMBER)).toBe(true);
+    expect(await tripRow(tripId)).toBeUndefined();
+  }, 60_000);
+
   // The moment is passed in, so these days are fixed. Noon in Manila on June 10.
   describe("moving the last day", () => {
     const NOW = new Date("2027-06-10T04:00:00Z");
@@ -324,7 +417,6 @@ describe("a trip that is over, on the dev database", () => {
     const TODAY = "2027-06-10";
 
     it("is refused for anyone but the owner, and for a day that isn't later", async () => {
-      expect(trips.extendFinishedTrip).toBeTypeOf("function");
       const tripId = await runningTrip();
       await endTrip(tripId, LAST_DAY);
       const before = await tripRow(tripId);
@@ -339,7 +431,6 @@ describe("a trip that is over, on the dev database", () => {
     });
 
     it("is refused while the trip is still running, on its last day too", async () => {
-      expect(trips.extendFinishedTrip).toBeTypeOf("function");
       const tripId = await runningTrip();
       await endTrip(tripId, TODAY);
 
@@ -348,7 +439,6 @@ describe("a trip that is over, on the dev database", () => {
     });
 
     it("changes only the last day, and opens the plan once that day is today", async () => {
-      expect(trips.extendFinishedTrip).toBeTypeOf("function");
       const tripId = await runningTrip();
       await endTrip(tripId, LAST_DAY);
       const before = await tripRow(tripId);

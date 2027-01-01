@@ -187,7 +187,6 @@ describe("extendTripAction", () => {
     vi.setSystemTime(new Date("2027-03-20T04:00:00Z"));
     mocks.extendFinishedTrip.mockResolvedValue(false);
     mocks.getTripForMember.mockResolvedValue(finished);
-    expect(extendTripAction).toBeTypeOf("function");
   });
 
   afterEach(() => {
