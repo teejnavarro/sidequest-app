@@ -5,10 +5,9 @@ import { CaretRight, CheckCircle, Crown, Info, XCircle } from "@phosphor-icons/r
 import { getAccountDeletionCheck, type DeletionCheck } from "@/lib/account";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { formatMoney } from "@/lib/money";
-import { ConfirmForm } from "@/components/confirm-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, focusRing, primaryButton, screenClass, skeleton } from "@/components/ui";
-import { deleteAccountAction } from "./actions";
+import { DeleteAccountForm } from "./delete-account-form";
 
 // State A: a shared trip is still theirs. No delete button, so nothing to tap by mistake.
 function HandOver({ trips }: { trips: DeletionCheck["handOver"] }) {
@@ -105,14 +104,7 @@ function Confirm({ check }: { check: DeletionCheck }) {
         <Link href="/profile" className={`${primaryButton} w-full`}>
           Keep my account
         </Link>
-        <ConfirmForm
-          action={deleteAccountAction}
-          fields={{}}
-          label="Delete my account"
-          pendingLabel="Deleting…"
-          tone="danger"
-          hold
-        />
+        <DeleteAccountForm />
       </div>
     </section>
   );

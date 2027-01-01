@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { SignOut, UserCircle } from "@phosphor-icons/react/dist/ssr";
-import { signOut } from "@/app/actions";
+import { SignOutForm } from "@/components/sign-out-form";
 import { ThemePicker } from "@/components/theme-picker";
 import { focusRing } from "@/components/ui";
 
@@ -60,12 +60,10 @@ export function AccountMenu({ children }: { children: React.ReactNode }) {
           <div className="border-y border-line px-2.5 py-3">
             <ThemePicker />
           </div>
-          <form action={signOut}>
-            <button type="submit" className={row}>
-              <SignOut size={20} weight="bold" aria-hidden="true" />
-              Sign out
-            </button>
-          </form>
+          <SignOutForm className={row}>
+            <SignOut size={20} weight="bold" aria-hidden="true" />
+            Sign out
+          </SignOutForm>
         </div>
       </div>
     </>
