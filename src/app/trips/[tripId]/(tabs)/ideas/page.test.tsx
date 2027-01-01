@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IdeasPage from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -43,7 +43,13 @@ async function render(search: Record<string, string | string[] | undefined> = {}
   return renderToStaticMarkup(await run(content.props));
 }
 
-const trip = { id: "trip-1", ownerId: "owner" };
+const trip = {
+  id: "trip-1",
+  ownerId: "owner",
+  startDate: "2027-05-08",
+  endDate: "2027-05-11",
+  timeZone: "Asia/Ho_Chi_Minh",
+};
 const person = (id: string, name: string) => ({ id, name, image: null });
 
 const idea = (id: string, name: string, type: string, addedBy = person("u1", "Maya Cruz"), extra = {}) => ({
@@ -68,10 +74,17 @@ const idea = (id: string, name: string, type: string, addedBy = person("u1", "Ma
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends, so it is running unless a test says so.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya Cruz", image: null });
   mocks.getTripForMember.mockResolvedValue(trip);
   mocks.listIdeasForMember.mockResolvedValue([]);
   mocks.hasScheduledIdeas.mockResolvedValue(false);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("the Ideas tab", () => {
@@ -287,5 +300,47 @@ describe("the Ideas tab", () => {
     expect(html).toContain("Open link");
     expect(html.match(/target="_blank"/g)).toHaveLength(2);
     expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(2);
+  });
+});
+
+describe("the Ideas tab of a trip that is over", () => {
+  const LOCK_NOTE = "This trip is over, so the plan can&#x27;t be changed. You can still add and edit costs.";
+
+  beforeEach(() => {
+    // Midnight in Ho Chi Minh City after the last day; still May 11 in UTC.
+    vi.setSystemTime(new Date("2027-05-11T17:00:00Z"));
+    // The owner could change every idea while the trip was running.
+    mocks.getCurrentUserForPage.mockResolvedValue({ id: "owner", name: "Owner", image: null });
+  });
+
+  it("shows the votes as plain counts and offers no change to any idea", async () => {
+    mocks.listIdeasForMember.mockResolvedValue([
+      idea("1", "Approved one", "food", undefined, {
+        up: 3,
+        approvedAt: new Date("2027-01-02T00:00:00Z"),
+        approvedBy: { id: "u2", name: "Ben Reyes" },
+      }),
+      idea("2", "Open one", "food", undefined, { up: 2, down: 1, notes: "Go early." }),
+    ]);
+    const html = await render();
+    expect(html).toContain(LOCK_NOTE);
+    expect(html).toContain("3 thumbs up, 0 thumbs down");
+    expect(html).toContain("2 thumbs up, 1 thumbs down");
+    expect(html).toContain("Go early.");
+    expect(html).not.toContain("aria-pressed"); // the thumbs to tap
+    expect(html).not.toContain('name="ideaId"'); // Approve and Move back
+    expect(html).not.toContain("/schedule/add"); // Schedule it
+    expect(html).not.toContain('href="/trips/trip-1/ideas/'); // Add an idea, Edit idea
+  });
+
+  it.each([
+    ["nobody added an idea", false, "Nobody added an idea to this trip."],
+    ["every idea is on the schedule", true, "You&#x27;ll find them on the Schedule tab."],
+  ])("says when %s, without offering to add one", async (_label, scheduled, words) => {
+    mocks.hasScheduledIdeas.mockResolvedValue(scheduled);
+    const html = await render();
+    expect(html).toContain(LOCK_NOTE);
+    expect(html).toContain(words);
+    expect(html).not.toContain('href="/trips/trip-1/ideas/');
   });
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveAction,
   createIdeaAction,
@@ -11,6 +11,7 @@ import { emptyIdeaValues } from "@/lib/idea-form-state";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  getTripForMember: vi.fn(),
   createIdea: vi.fn(),
   updateIdea: vi.fn(),
   deleteIdea: vi.fn(),
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
+vi.mock("@/lib/trips", () => ({ getTripForMember: mocks.getTripForMember }));
 vi.mock("@/lib/ideas", () => ({
   createIdea: mocks.createIdea,
   updateIdea: mocks.updateIdea,
@@ -37,6 +39,10 @@ vi.mock("@/lib/ideas", () => ({
 
 const initial = { errors: {}, values: emptyIdeaValues };
 const LIST = "redirect:/trips/trip-1/ideas";
+const OVER = "This trip is over, so the plan can't be changed.";
+
+const trip = { id: "trip-1", startDate: "2027-05-08", endDate: "2027-05-10", timeZone: "Asia/Ho_Chi_Minh" };
+const finishedTrip = { ...trip, startDate: "2026-12-20", endDate: "2026-12-30" };
 
 const good = {
   name: "Chợ Bến Thành",
@@ -57,16 +63,53 @@ function formWith(fields: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends, so it is running unless a test says so.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.redirect.mockImplementation((url: string) => {
     throw new Error(`redirect:${url}`);
   });
   mocks.getCurrentUser.mockResolvedValue({ id: "u1", name: "Maya", image: null });
+  mocks.getTripForMember.mockResolvedValue(trip);
   mocks.createIdea.mockResolvedValue("idea-1");
   mocks.updateIdea.mockResolvedValue(true);
   mocks.deleteIdea.mockResolvedValue(true);
   mocks.setVote.mockResolvedValue({ up: 2, down: 0, myVote: 1 });
   mocks.approveIdea.mockResolvedValue(true);
   mocks.unapproveIdea.mockResolvedValue(true);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// Each answer comes back before anything is redrawn, so the page keeps what was typed.
+describe("on a trip that is over", () => {
+  const idea = { tripId: "trip-1", ideaId: "idea-1" };
+  const keepsTyped = { errors: { form: OVER }, values: good };
+
+  beforeEach(() => {
+    mocks.getTripForMember.mockResolvedValue(finishedTrip);
+    mocks.createIdea.mockResolvedValue(null);
+    mocks.updateIdea.mockResolvedValue(false);
+    mocks.deleteIdea.mockResolvedValue(false);
+    mocks.setVote.mockResolvedValue(null);
+    mocks.approveIdea.mockResolvedValue(false);
+    mocks.unapproveIdea.mockResolvedValue(false);
+  });
+
+  it.each([
+    ["adding an idea", () => createIdeaAction(initial, formWith({ ...good, tripId: "trip-1" })), keepsTyped],
+    ["editing an idea", () => updateIdeaAction(initial, formWith({ ...good, ...idea })), keepsTyped],
+    ["deleting an idea", () => deleteIdeaAction({}, formWith(idea)), { error: OVER }],
+    ["voting", () => voteAction(formWith({ ...idea, choice: "up" })), { error: OVER }],
+    ["approving", () => approveAction({}, formWith(idea)), { error: OVER }],
+    ["moving back", () => moveBackAction({}, formWith(idea)), { error: OVER }],
+  ])("says so after %s was refused, and redraws nothing", async (_label, run, answer) => {
+    await expect(run()).resolves.toEqual(answer);
+    expect(mocks.getTripForMember).toHaveBeenCalledWith("trip-1", "u1");
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
 });
 
 describe("createIdeaAction", () => {
@@ -112,6 +155,7 @@ describe("createIdeaAction", () => {
 
   it("ends in the same place when the person is not in the trip (nothing is added)", async () => {
     mocks.createIdea.mockResolvedValue(null);
+    mocks.getTripForMember.mockResolvedValue(null);
     await expect(
       createIdeaAction(initial, formWith({ ...good, tripId: "someone-elses-trip" })),
     ).rejects.toThrow("redirect:/trips/someone-elses-trip/ideas");
@@ -168,6 +212,8 @@ describe("updateIdeaAction", () => {
   it("ends in the same place when nothing changed (not yours, or not found)", async () => {
     mocks.updateIdea.mockResolvedValue(false);
     await expect(updateIdeaAction(initial, form())).rejects.toThrow(LIST);
+    mocks.getTripForMember.mockResolvedValue(null); // a stranger
+    await expect(updateIdeaAction(initial, form())).rejects.toThrow(LIST);
   });
 
   it("shows a plain message and keeps the values when saving fails", async () => {
@@ -210,6 +256,8 @@ describe("deleteIdeaAction", () => {
 
   it("ends in the same place when nothing was deleted (not yours, or a repeat)", async () => {
     mocks.deleteIdea.mockResolvedValue(false);
+    await expect(deleteIdeaAction(none, form())).rejects.toThrow(LIST);
+    mocks.getTripForMember.mockResolvedValue(null); // a stranger
     await expect(deleteIdeaAction(none, form())).rejects.toThrow(LIST);
   });
 
@@ -264,6 +312,7 @@ describe("voteAction", () => {
 
   it("gives the error message when the person may not vote or the save fails", async () => {
     mocks.setVote.mockResolvedValue(null);
+    mocks.getTripForMember.mockResolvedValue(null);
     await expect(voteAction(form())).resolves.toEqual({ error: "Couldn't save your vote. Please try again." });
     mocks.setVote.mockRejectedValue(new Error("db down"));
     await expect(voteAction(form())).resolves.toEqual({ error: "Couldn't save your vote. Please try again." });
@@ -293,6 +342,8 @@ describe.each([
 
   it("shows no message and reveals nothing when the change did not happen", async () => {
     called.mockResolvedValue(false);
+    await expect(run(form())).resolves.toEqual({});
+    mocks.getTripForMember.mockResolvedValue(null); // a stranger
     await expect(run(form())).resolves.toEqual({});
   });
 

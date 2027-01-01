@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EditTripPage from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +20,8 @@ vi.mock("@/lib/trips", () => ({
   listTripMembers: mocks.listTripMembers,
 }));
 vi.mock("@/lib/costs", () => ({ countCostsForTrip: mocks.countCostsForTrip }));
-vi.mock("@/components/trip-form", () => ({ TripForm: () => null }));
+vi.mock("@/app/trips/actions", () => ({ extendTripAction: vi.fn() }));
+vi.mock("@/components/trip-form", () => ({ TripForm: () => <pre data-form /> }));
 
 // The page is a tree of React elements, which can point back at themselves (a link
 // holds its owner), so print it with the repeats left out.
@@ -48,9 +50,16 @@ async function renderContent() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trips here end, so they are running unless a test says so.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
   mocks.listTripMembers.mockResolvedValue([]);
   mocks.countCostsForTrip.mockResolvedValue({ total: 0, trashed: 0 });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 // The layout's check does not protect this page, so the page must check for itself.
@@ -178,5 +187,50 @@ describe("EditTripPage leaving (SQ-006)", () => {
     expect(show(await renderContent())).not.toContain("To leave");
     mocks.listTripMembers.mockResolvedValue([person("u1")]);
     expect(show(await renderContent())).not.toContain("To leave");
+  });
+});
+
+describe("EditTripPage of a trip that is over", () => {
+  const trip = (ownerId: string) => ({
+    id: "trip-1",
+    name: "Hội An long weekend",
+    startDate: "2027-03-12",
+    endDate: "2027-03-15",
+    timeZone: "Asia/Ho_Chi_Minh",
+    currency: "VND",
+    destination: null,
+    ownerId,
+    ownerName: "Ana Reyes",
+    ownerImage: null,
+  });
+  // The names of the boxes a person can fill in.
+  const boxes = (html: string) =>
+    (html.match(/<(input|select|textarea)[^>]*>/g) ?? [])
+      .filter((tag) => !tag.includes('type="hidden"'))
+      .map((tag) => /name="([^"]*)"/.exec(tag)?.[1]);
+
+  beforeEach(() => {
+    // Midnight in Ho Chi Minh City after the last day; still March 15 in UTC.
+    vi.setSystemTime(new Date("2027-03-15T17:00:00Z"));
+  });
+
+  it("gives the owner the last day to change and nothing else", async () => {
+    mocks.getTripForMember.mockResolvedValue(trip("u1"));
+    const html = renderToStaticMarkup(await renderContent());
+    expect(html).toContain(">Trip settings</h1>");
+    expect(html).toContain("You can still move its last day.");
+    expect(html).toContain("Save last day");
+    expect(boxes(html)).toEqual(["endDate"]);
+    expect(html).not.toContain("data-form");
+  });
+
+  it("gives another member no form, and says who can move the last day", async () => {
+    mocks.getTripForMember.mockResolvedValue(trip("someone-else"));
+    const html = renderToStaticMarkup(await renderContent());
+    expect(html).toContain(">Trip settings</h1>");
+    expect(html).toContain("Only Ana, who owns it, can move its last day.");
+    expect(html).not.toContain("Save last day");
+    expect(boxes(html)).toEqual([]);
+    expect(html).not.toContain("data-form");
   });
 });

@@ -122,12 +122,15 @@ describe("updateTripForMember", () => {
     expect(sql).toMatch(/"trip"\."currency" = \$\d+ or not exists \(select "id" from "cost"/);
   });
 
-  it("says not-found for a stranger, currency-locked for a member, ok when a row changed", async () => {
+  it("says not-found for a stranger, over or currency-locked for a member, ok when a row changed", async () => {
     await expect(updateTripForMember("trip-1", "stranger", input)).resolves.toBe("not-found");
     expect(fake.queries).toHaveLength(2);
     expect(fake.queries[1].sql).toContain('"viewer"."user_id" =');
-    fake.queue = [[], [["trip-1"]]];
+    // The second read's answer: the trip's id, and whether the trip is over.
+    fake.queue = [[], [["trip-1", false]]];
     await expect(updateTripForMember("trip-1", "u1", input)).resolves.toBe("currency-locked");
+    fake.queue = [[], [["trip-1", true]]];
+    await expect(updateTripForMember("trip-1", "u1", input)).resolves.toBe("over");
     fake.queue = [];
     fake.rows = [["trip-1"]];
     await expect(updateTripForMember("trip-1", "u1", input)).resolves.toBe("ok");
