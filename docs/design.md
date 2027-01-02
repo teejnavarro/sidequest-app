@@ -414,4 +414,4 @@ People see "Get the app" and "Get the Sidequest app", never "Install" (the phone
 
 **Who sees it:** only someone with a trip, where Sidequest can be installed and isn't running as the installed app. After the X it stays away on that phone, also after signing out. Computers and other browsers don't have it.
 
-**The menu line:** "Get the app" with `DownloadSimple`, between "Profile" and "Send feedback". It shows in the same places, with or without a trip, and stays after the X. It does what the card's button does. Inside a chat app it opens a sheet from the bottom with the card's title, the same note, "Copy the link" and a quiet "Close".
+**The menu line:** "Get the app" with `DownloadSimple`, between "Profile" and "Send feedback". It shows in the same places, with or without a trip, and stays after the X. It does what the card's button does. Inside a chat app it opens a sheet from the bottom with the card's title, the same note, "Copy the link" and a quiet "Close". That sheet isn't in the approved mockup; it reuses the approved words, and the owner sees it at the phone check.
