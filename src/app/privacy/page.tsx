@@ -69,7 +69,7 @@ const listClass = "grid list-disc gap-1.5 pl-5";
 const shortVersion = [
   [EyeSlash, "Sidequest doesn't read your contacts, messages or location. It only gets the photos you pick."],
   [Key, "Google signs you in. We never see your password."],
-  [UsersThree, "Only people in a trip can see that trip in the app."],
+  [UsersThree, "Only people in a trip can see its ideas, schedule, bookings and costs in the app. Anyone with its invite link can see a short preview and join."],
   [Prohibit, "No ads, no trackers of our own, and your data is never sold."],
   [Trash, "You can delete your account yourself, any time."],
 ] as const;
@@ -122,7 +122,11 @@ export default function PrivacyPage() {
         </Section>
         <Section title="Who sees it">
           <ul className={listClass}>
-            <li>A trip: only the people in it.</li>
+            <li>A trip&apos;s ideas, schedule, bookings and costs: only the people in it.</li>
+            <li>
+              A trip&apos;s invite link: anyone who has it can see the trip&apos;s name, place, dates and who&apos;s going, and can
+              join.
+            </li>
             <li>Your payment details: only people in a trip with you right now.</li>
             <li>A payment receipt: only the person who paid and the person paid.</li>
             <li>
