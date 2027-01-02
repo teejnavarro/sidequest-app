@@ -99,7 +99,8 @@ describe("notifications on the dev database", () => {
     const { db } = dbModule;
     const { like } = orm;
     const mine = `${ID_PREFIX}%`;
-    // These two don't go away with the person.
+    // These don't go away with the person.
+    if (schema.feedback) await db.delete(schema.feedback).where(like(schema.feedback.userId, mine));
     if (schema.pushPhone) await db.delete(schema.pushPhone).where(like(schema.pushPhone.userId, mine));
     if (schema.notifySetting) await db.delete(schema.notifySetting).where(like(schema.notifySetting.userId, mine));
     // Costs and payments point at spots without cascade, so they go first.
@@ -408,6 +409,84 @@ describe("notifications on the dev database", () => {
     const [line, url] = words();
     expect(messages.length).toBeGreaterThan(0);
     for (const message of messages) expect(message).toEqual({ title: "Saigon barkada", line, url });
+  });
+
+  // No trip is involved here, so who is in one, left it or muted it makes no difference.
+  describe("feedback", () => {
+    const MESSAGE = "The amount box jumps when I pick VND.";
+    const REPLY = "Found it, thank you.";
+    const sent = (actor: Person, name: string) =>
+      ({ kind: "feedback", actorId: idOf(actor), feedbackId: rowId(name) }) as unknown as Event;
+    const replied = (actor: Person, name: string) =>
+      ({ kind: "replies", actorId: idOf(actor), feedbackId: rowId(name) }) as unknown as Event;
+    const switchOff = (person: Person, kind: "replies" | "feedback") =>
+      dbModule.db
+        .update(schema.notifySetting)
+        .set({ [kind]: false })
+        .where(orm.eq(schema.notifySetting.userId, idOf(person)));
+
+    beforeEach(async () => {
+      expect(schema.feedback, "trip-schema.ts has the feedback table").toBeDefined();
+      vi.stubEnv("OWNER_USER_ID", idOf("ana"));
+      const { db } = dbModule;
+      const row = (name: string, person: Person, kind: string, reply: string | null) => ({
+        id: rowId(name),
+        userId: idOf(person),
+        kind,
+        message: MESSAGE,
+        reply,
+      });
+      await db.delete(schema.feedback).where(orm.like(schema.feedback.userId, `${ID_PREFIX}%`));
+      await db.insert(schema.feedback).values([
+        row("ben-bug", "ben", "bug", REPLY),
+        row("ben-idea", "ben", "suggestion", null),
+        row("carla-bug", "carla", "bug", REPLY),
+        row("ana-bug", "ana", "bug", REPLY),
+      ]);
+    });
+
+    it("tells only the owner about a new message, by default too", async () => {
+      expect(await reached(sent("ben", "ben-bug"))).toEqual(["ana"]);
+      expect(await reached(sent("ana", "ana-bug"))).toEqual([]); // the owner's own
+      expect(await reached(sent("ben", "carla-bug"))).toEqual([]); // not his message
+      await switchOff("ana", "feedback");
+      expect(await reached(sent("ben", "ben-bug"))).toEqual([]);
+
+      vi.stubEnv("OWNER_USER_ID", idOf("carla")); // never touched a switch
+      expect(await reached(sent("ben", "ben-bug"))).toEqual(["carla"]);
+      vi.stubEnv("OWNER_USER_ID", undefined);
+      expect(await reached(sent("ben", "ben-bug"))).toEqual([]);
+    });
+
+    it("tells only the sender about the owner's reply, by default too", async () => {
+      expect(await reached(replied("ana", "ben-bug"))).toEqual(["ben"]);
+      expect(await reached(replied("ana", "carla-bug"))).toEqual(["carla"]); // never touched a switch
+      expect(await reached(replied("ana", "ben-idea"))).toEqual([]); // there is no reply
+      expect(await reached(replied("ana", "ana-bug"))).toEqual([]); // the owner's own
+      expect(await reached(replied("hal", "ben-bug"))).toEqual([]); // not the owner
+      await switchOff("ben", "replies");
+      expect(await reached(replied("ana", "ben-bug"))).toEqual([]);
+
+      vi.stubEnv("OWNER_USER_ID", undefined);
+      expect(await reached(replied("ana", "carla-bug"))).toEqual([]);
+    });
+
+    // The whole message is compared, so a word of the feedback or the reply would show.
+    it("sends the approved words and nothing else", async () => {
+      const messages: unknown[] = [];
+      const post = (async (_input: unknown, init: RequestInit) => {
+        messages.push(openMessage(init.body as Uint8Array));
+        return new Response(null, { status: 201 });
+      }) as typeof fetch;
+      await send(sent("ben", "ben-bug"), { post });
+      await send(sent("ben", "ben-idea"), { post });
+      await send(replied("ana", "ben-bug"), { post });
+      expect(messages).toEqual([
+        { title: "Sidequest", line: "New bug from Ben", url: `/feedback/inbox/${rowId("ben-bug")}` },
+        { title: "Sidequest", line: "New suggestion from Ben", url: `/feedback/inbox/${rowId("ben-idea")}` },
+        { title: "Sidequest", line: "You have a reply to your feedback", url: "/feedback" },
+      ]);
+    });
   });
 
   describe("the 30-minute limit", () => {

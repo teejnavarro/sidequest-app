@@ -114,6 +114,8 @@ describe("the switches on the dev database", () => {
     const defaults = {
       costs: true,
       payments: true,
+      replies: true,
+      feedback: true,
       bookings: false,
       schedule: false,
       ideas: false,

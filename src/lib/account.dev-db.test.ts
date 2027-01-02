@@ -529,8 +529,8 @@ describe("account deletion on the dev database", () => {
   });
 });
 
-// Its own people, so that it says nothing about the account above. A later ticket adds feedback.
-describe("what deleting an account does to its notifications", () => {
+// Its own people, so that it says nothing about the account above.
+describe("what deleting an account does to its notifications and feedback", () => {
   const PREFIX = "qa-dev-leaving-";
   const LEAVER = `${PREFIX}me-${RUN}`;
   const FRIEND = `${PREFIX}friend-${RUN}`;
@@ -545,6 +545,7 @@ describe("what deleting an account does to its notifications", () => {
   async function cleanUp() {
     const { like } = orm;
     const mine = `${PREFIX}%`;
+    if (schema.feedback) await db.delete(schema.feedback).where(like(schema.feedback.userId, mine));
     if (schema.pushPhone) await db.delete(schema.pushPhone).where(like(schema.pushPhone.userId, mine));
     if (schema.notifySetting) await db.delete(schema.notifySetting).where(like(schema.notifySetting.userId, mine));
     await db.delete(schema.trip).where(like(schema.trip.ownerId, mine)); // its spots go with it
@@ -590,12 +591,22 @@ describe("what deleting an account does to its notifications", () => {
       phones: (await db.select().from(schema.pushPhone).where(eq(schema.pushPhone.userId, userId))).length,
       switches: (await db.select().from(schema.notifySetting).where(eq(schema.notifySetting.userId, userId))).length,
       muted: spots.map((row) => row.tripId).sort(),
+      feedback: (await db.select().from(schema.feedback).where(eq(schema.feedback.userId, userId))).length,
     };
   }
 
-  it("leaves no phone, switch or muted trip of that person, and a refused one changes nothing", async () => {
+  it("leaves no phone, switch, muted trip or feedback of that person, and a refused one changes nothing", async () => {
     expect(schema.pushPhone, "trip-schema.ts has the phones").toBeDefined();
     expect(schema.notifySetting, "trip-schema.ts has the switches").toBeDefined();
+    expect(schema.feedback, "trip-schema.ts has the feedback table").toBeDefined();
+    await db.insert(schema.feedback).values(
+      [LEAVER, LEAVER, FRIEND].map((userId, index) => ({
+        id: `${PREFIX}f${index}-${RUN}`,
+        userId,
+        kind: "bug",
+        message: "The amount box jumps.",
+      })),
+    );
     await db.insert(schema.pushPhone).values(
       [LEAVER, LEAVER, FRIEND].map((userId, index) => ({
         userId,
@@ -606,10 +617,10 @@ describe("what deleting an account does to its notifications", () => {
     );
     await db.insert(schema.notifySetting).values([{ userId: LEAVER }, { userId: FRIEND }]);
     await db.update(schema.tripMember).set({ muted: true }).where(orm.inArray(schema.tripMember.userId, [LEAVER, FRIEND]));
-    const friends = { phones: 1, switches: 1, muted: [owned, left].sort() };
+    const friends = { phones: 1, switches: 1, muted: [owned, left].sort(), feedback: 1 };
 
     expect(await account.deleteAccount(LEAVER)).toBe("owns-shared-trips");
-    expect(await kept(LEAVER)).toEqual({ phones: 2, switches: 1, muted: [owned, left].sort() });
+    expect(await kept(LEAVER)).toEqual({ phones: 2, switches: 1, muted: [owned, left].sort(), feedback: 2 });
 
     const [friendSpot] = await db
       .select({ id: schema.tripMember.id })
@@ -617,7 +628,7 @@ describe("what deleting an account does to its notifications", () => {
       .where(orm.and(orm.eq(schema.tripMember.tripId, owned), orm.eq(schema.tripMember.userId, FRIEND)));
     expect(await trips.transferOwnership(owned, friendSpot!.id, LEAVER)).toBe(true);
     expect(await account.deleteAccount(LEAVER)).toBe("ok");
-    expect(await kept(LEAVER)).toEqual({ phones: 0, switches: 0, muted: [] });
+    expect(await kept(LEAVER)).toEqual({ phones: 0, switches: 0, muted: [], feedback: 0 });
     expect(await kept(FRIEND)).toEqual(friends);
   });
 });
