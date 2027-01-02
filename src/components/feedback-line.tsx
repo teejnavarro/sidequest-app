@@ -9,7 +9,7 @@ export function FeedbackLine({ from }: { from: FeedbackScreen }) {
       Something off, or missing?{" "}
       <Link
         href={`/feedback?from=${from}`}
-        className={`inline-block py-1 font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
+        className={`inline-flex min-h-11 items-center font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
       >
         Send feedback
       </Link>
