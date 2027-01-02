@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as actions from "./actions";
 import { createTripAction, deleteTripAction, extendTripAction, leaveTripAction, updateTripAction } from "./actions";
+import TripsPage from "./page";
 import { emptyTripValues } from "@/lib/trip-form-state";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
+  getCurrentUserForPage: vi.fn(),
+  listMyTrips: vi.fn(),
   createTrip: vi.fn(),
   updateTripForMember: vi.fn(),
   extendFinishedTrip: vi.fn(),
@@ -14,12 +20,33 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`redirect:${url}`);
   }),
+  phoneCookies: new Map<string, SetCookie>(),
 }));
+
+type SetCookie = { name: string; value: string; maxAge?: number; expires?: Date | number; path?: string };
 
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
-vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => mocks.phoneCookies.get(name),
+    has: (name: string) => mocks.phoneCookies.has(name),
+    set: (...given: [SetCookie] | [string, string, Partial<SetCookie>?]) => {
+      const cookie = given.length === 1 ? given[0] : { ...given[2], name: given[0], value: given[1] };
+      mocks.phoneCookies.set(cookie.name, cookie);
+    },
+  }),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/app/actions", () => ({ signOut: vi.fn() }));
+// The real card draws nothing on the server: only the browser knows whether it can be installed.
+vi.mock("@/components/install-card", () => ({ InstallCard: () => "The install card" }));
+vi.mock("@/lib/current-user", () => ({
+  getCurrentUser: mocks.getCurrentUser,
+  getCurrentUserForPage: mocks.getCurrentUserForPage,
+}));
 vi.mock("@/lib/trips", () => ({
+  listMyTrips: mocks.listMyTrips,
   createTrip: mocks.createTrip,
   updateTripForMember: mocks.updateTripForMember,
   extendFinishedTrip: mocks.extendFinishedTrip,
@@ -336,5 +363,38 @@ describe("leaveTripAction", () => {
       error: "Couldn't leave the trip. Please try again.",
     });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("closeInstallCardAction", () => {
+  const trip = { ...good, id: "trip-1", members: [], myBalance: null };
+
+  // My trips keeps its data in a component inside Suspense, so run that component directly.
+  async function showsCard() {
+    const content = (TripsPage() as ReactElement<{ children: ReactElement }>).props.children;
+    const html = renderToStaticMarkup(await (content.type as () => Promise<ReactElement>)());
+    return html.includes("The install card");
+  }
+
+  beforeEach(() => {
+    mocks.phoneCookies.clear();
+    mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
+    mocks.listMyTrips.mockResolvedValue([trip]);
+  });
+
+  it("keeps the card off My trips on that phone for at least 180 days", async () => {
+    expect(actions).toHaveProperty("closeInstallCardAction", expect.any(Function));
+    expect(await showsCard()).toBe(true);
+
+    await actions.closeInstallCardAction();
+    expect(await showsCard()).toBe(false);
+
+    const kept = [...mocks.phoneCookies.values()];
+    expect(kept).toHaveLength(1);
+    const [{ maxAge, expires, path }] = kept;
+    const seconds = maxAge ?? (Number(expires) - Date.now()) / 1000;
+    expect(seconds).toBeGreaterThanOrEqual(180 * 24 * 60 * 60);
+    // Without a path that covers My trips, the browser would not send it there.
+    expect(["/", "/trips"]).toContain(path);
   });
 });
