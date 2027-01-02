@@ -1,3 +1,4 @@
+import { phoneNotifications } from "@/lib/offline/phone-notifications";
 import { openStore } from "@/lib/offline/store";
 import { offlineSync } from "@/lib/offline/sync";
 
@@ -10,12 +11,15 @@ async function eraseSaved() {
   }
 }
 
-// For signing out and deleting the account: empties the phone first, then does the action. A
-// phone that can't be emptied, or takes too long, never stops the action.
+// Side by side, so a push service that hangs can't keep the saved trips on the phone.
+const eraseAll = () => Promise.allSettled([eraseSaved(), phoneNotifications.release()]);
+
+// For signing out and deleting the account: empties the phone and cancels its notifications
+// first, then does the action. A phone that can't, or takes too long, never stops the action.
 export async function eraseThen<T>(
   action: () => Promise<T>,
   {
-    erase = eraseSaved,
+    erase = eraseAll,
     pause = offlineSync.pause,
     resume = offlineSync.resume,
     limitMs = 2000,
