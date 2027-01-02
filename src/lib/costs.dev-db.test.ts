@@ -470,7 +470,7 @@ describe("shared costs on the dev database", () => {
     const before = await costs.listCostsForMember(tripA, OWNER);
     const danaCosts = before.costs.filter((c) => c.payer.spotId === dana || c.id === costId("guest-paid"));
     expect(danaCosts.length).toBeGreaterThan(0);
-    await expect(trips.joinTripByInviteCode(code, JOINER, dana)).resolves.toEqual({ tripId: tripA });
+    await expect(trips.joinTripByInviteCode(code, JOINER, dana)).resolves.toEqual({ tripId: tripA, joined: true });
 
     const after = await costs.listCostsForMember(tripA, JOINER);
     expect(after.total).toBe(before.total);

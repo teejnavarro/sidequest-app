@@ -385,7 +385,7 @@ describe("members who left, on the dev database", () => {
       await expect(trips.hasLeftSpot(t.id, BEA)).resolves.toBe(false);
       await expect(trips.hasLeftSpot(t.id, STRANGER)).resolves.toBe(false);
 
-      await expect(trips.joinTripByInviteCode(t.inviteCode, LEAVER, t.guest)).resolves.toEqual({ tripId: t.id });
+      await expect(trips.joinTripByInviteCode(t.inviteCode, LEAVER, t.guest)).resolves.toEqual({ tripId: t.id, joined: true });
       expect(await spotIdOf(t.id, LEAVER)).toBe(t.leaver);
       expect((await spotRow(t.leaver)).leftAt).toBeNull();
       // The guest was not taken over.
@@ -393,7 +393,7 @@ describe("members who left, on the dev database", () => {
       await expect(trips.hasLeftSpot(t.id, LEAVER)).resolves.toBe(false);
       await expect(trips.getTripForMember(t.id, LEAVER)).resolves.not.toBeNull();
       // Joining again changes nothing.
-      await expect(trips.joinTripByInviteCode(t.inviteCode, LEAVER)).resolves.toEqual({ tripId: t.id });
+      await expect(trips.joinTripByInviteCode(t.inviteCode, LEAVER)).resolves.toEqual({ tripId: t.id, joined: false });
     });
   });
 
@@ -485,7 +485,7 @@ describe("members who left, on the dev database", () => {
       expect((await spotRow(t.leaver)).leftAt).not.toBeNull();
       await expect(trips.getTripForMember(t.id, LEAVER)).resolves.toBeNull();
 
-      await expect(trips.joinTripByInviteCode(fresh, LEAVER)).resolves.toEqual({ tripId: t.id });
+      await expect(trips.joinTripByInviteCode(fresh, LEAVER)).resolves.toEqual({ tripId: t.id, joined: true });
       expect(await spotIdOf(t.id, LEAVER)).toBe(t.leaver);
       expect((await spotRow(t.leaver)).leftAt).toBeNull();
     });

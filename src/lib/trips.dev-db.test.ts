@@ -254,10 +254,11 @@ describe("privacy layer on the dev database", () => {
     });
 
     it("adds exactly one row when someone joins, and joining twice is harmless", async () => {
-      await expect(trips.joinTripByInviteCode(codeA, JOINER)).resolves.toEqual({ tripId: tripA });
+      await expect(trips.joinTripByInviteCode(codeA, JOINER)).resolves.toEqual({ tripId: tripA, joined: true });
       expect(await rowsFor(JOINER, tripA)).toHaveLength(1);
       await expect(trips.joinTripByInviteCode(codeA.toUpperCase(), JOINER)).resolves.toEqual({
         tripId: tripA,
+        joined: false,
       });
       expect(await rowsFor(JOINER, tripA)).toHaveLength(1);
       await expect(trips.isTripMember(tripA, JOINER)).resolves.toBe(true);

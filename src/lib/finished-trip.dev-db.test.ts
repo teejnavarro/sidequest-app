@@ -388,8 +388,8 @@ describe("a trip that is over, on the dev database", () => {
     const eli = (await people()).Eli;
 
     const code = (await trips.getInviteCodeForMember(tripId, MEMBER))!;
-    expect(await trips.joinTripByInviteCode(code, LATECOMER, eli)).toEqual({ tripId });
-    expect(await trips.joinTripByInviteCode(code, STRANGER)).toEqual({ tripId });
+    expect(await trips.joinTripByInviteCode(code, LATECOMER, eli)).toEqual({ tripId, joined: true });
+    expect(await trips.joinTripByInviteCode(code, STRANGER)).toEqual({ tripId, joined: true });
     const joined = await people();
     expect(joined).toEqual({
       "Maya Test": ownerSpot,

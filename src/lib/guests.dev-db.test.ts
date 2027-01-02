@@ -241,7 +241,7 @@ describe("guests on the dev database", () => {
       const dana = before.find((row) => row.guestName === "Dana")!;
       const place = before.findIndex((row) => row.id === dana.id);
 
-      await expect(trips.joinTripByInviteCode(code, JOINER, dana.id)).resolves.toEqual({ tripId });
+      await expect(trips.joinTripByInviteCode(code, JOINER, dana.id)).resolves.toEqual({ tripId, joined: true });
 
       const after = await spots(tripId);
       expect(after).toHaveLength(before.length);
@@ -273,8 +273,8 @@ describe("guests on the dev database", () => {
 
     it("changes nothing for a person who is already in the trip", async () => {
       const elijah = (await guestSpotId(tripId, "ELIJAH"))!;
-      // OTHER is already a member: the guest stays a guest, and they still count as joined.
-      await expect(trips.joinTripByInviteCode(code, OTHER, elijah)).resolves.toEqual({ tripId });
+      // OTHER is already a member: the guest stays a guest, and they end up in the trip all the same.
+      await expect(trips.joinTripByInviteCode(code, OTHER, elijah)).resolves.toEqual({ tripId, joined: false });
       expect(await guestSpotId(tripId, "ELIJAH")).toBe(elijah);
       expect((await spots(tripId)).filter((row) => row.userId === OTHER)).toHaveLength(1);
     });
@@ -294,8 +294,8 @@ describe("guests on the dev database", () => {
     });
 
     it("gives a new person a plain new spot when they pick no guest", async () => {
-      await expect(trips.joinTripByInviteCode(code, JOINER_TWO)).resolves.toEqual({ tripId });
-      await expect(trips.joinTripByInviteCode(code, JOINER_TWO)).resolves.toEqual({ tripId });
+      await expect(trips.joinTripByInviteCode(code, JOINER_TWO)).resolves.toEqual({ tripId, joined: true });
+      await expect(trips.joinTripByInviteCode(code, JOINER_TWO)).resolves.toEqual({ tripId, joined: false });
       expect((await spots(tripId)).filter((row) => row.userId === JOINER_TWO)).toHaveLength(1);
     });
 
@@ -334,7 +334,14 @@ describe("guests on the dev database", () => {
           trips.joinTripByInviteCode(raceCode, loser, two),
           trips.joinTripByInviteCode(raceCode, loser, three),
         ]);
-        expect(results).toEqual([{ tripId: raceTrip }, { tripId: raceTrip }]);
+        // Both end in the trip, and only one of them joined it.
+        expect(results).toHaveLength(2);
+        expect(results).toEqual(
+          expect.arrayContaining([
+            { tripId: raceTrip, joined: true },
+            { tripId: raceTrip, joined: false },
+          ]),
+        );
 
         const rows = await spots(raceTrip);
         expect(rows.filter((row) => row.userId === loser)).toHaveLength(1);

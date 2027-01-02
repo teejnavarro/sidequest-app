@@ -215,9 +215,10 @@ describe("joinTripByInviteCode", () => {
   });
 
   it("adds the person once, harmlessly if already in, and returns the trip id", async () => {
-    fake.queue = [[["trip-1"]], []];
+    fake.queue = [[["trip-1"]], [], [["spot-1"]]];
     await expect(joinTripByInviteCode(CODE.toUpperCase(), "u1")).resolves.toEqual({
       tripId: "trip-1",
+      joined: true,
     });
     expect(fake.queries[0].params[0]).toBe(CODE);
     // First it tries to switch a left spot back on; nobody had one, so it adds the person.
@@ -493,7 +494,7 @@ describe("listUnclaimedGuestsByInviteCode", () => {
 describe("joinTripByInviteCode after leaving", () => {
   it("switches the person's left spot back on and stops there, ignoring a guest pick", async () => {
     fake.queue = [[["trip-1"]], [["spot-9"]]];
-    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1" });
+    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1", joined: true });
     expect(fake.queries).toHaveLength(2);
     const { sql, params } = fake.queries[1];
     expect(sql).toContain('"trip_member"."left_at" is not null');
@@ -505,7 +506,7 @@ describe("joinTripByInviteCode after leaving", () => {
 describe("joinTripByInviteCode with a guest's spot", () => {
   it("claims with one UPDATE that checks spot, trip, guest and not-yet-a-member", async () => {
     fake.queue = [[["trip-1"]], [], [["spot-1"]]];
-    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1" });
+    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1", joined: true });
     expect(fake.queries).toHaveLength(3);
     const { sql, params } = fake.queries[2];
     expect(sql).toMatch(/^update "trip_member" set "user_id" = \$1, "guest_name" = \$2, "added_by" = \$3 where/);
@@ -523,7 +524,7 @@ describe("joinTripByInviteCode with a guest's spot", () => {
 
   it("treats a person who is already in the trip as joined, changing nothing", async () => {
     fake.queue = [[["trip-1"]], [], [], [["u1"]]];
-    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1" });
+    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1", joined: false });
   });
 
   // Two tabs at once: the other tab's join landed first, so the unique index refuses a second
@@ -539,7 +540,7 @@ describe("joinTripByInviteCode with a guest's spot", () => {
 
     let push = failOnClaim(Object.assign(new Error("dup"), { code: "23505" }));
     fake.queue = [[["trip-1"]], [], [["u1"]]];
-    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1" });
+    await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1", joined: false });
     push.mockRestore();
 
     calls = 0;
