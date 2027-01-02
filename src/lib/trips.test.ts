@@ -522,14 +522,14 @@ describe("joinTripByInviteCode with a guest's spot", () => {
     await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toBe("taken");
   });
 
-  it("treats a person who is already in the trip as joined, changing nothing", async () => {
+  it("answers with the trip, but not as newly joined, for a person who is already in it", async () => {
     fake.queue = [[["trip-1"]], [], [], [["u1"]]];
     await expect(joinTripByInviteCode(CODE, "u1", "spot-1")).resolves.toEqual({ tripId: "trip-1", joined: false });
   });
 
   // Two tabs at once: the other tab's join landed first, so the unique index refuses a second
   // spot for the same person. That is the same as joining twice, not an error.
-  it("treats a clash with the person's own spot from another tab as joined", async () => {
+  it("answers the same for a clash with the person's own spot from another tab", async () => {
     let calls = 0;
     const failOnClaim = (error: unknown) =>
       vi.spyOn(fake.queries, "push").mockImplementation((...items) => {
