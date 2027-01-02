@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -68,6 +69,8 @@ export const tripMember = pgTable(
     // link. The row stays so costs keep pointing at the spot. Guests never have it
     // (they are deleted instead).
     leftAt: timestamp("left_at"),
+    // The person turned this trip's notifications off.
+    muted: boolean("muted").notNull().default(false),
   },
   (table) => [
     index("trip_member_userId_idx").on(table.userId),
@@ -463,5 +466,55 @@ export const booking = pgTable(
       "booking_price_pair",
       sql`(${table.pricePerPerson} is null) = (${table.priceCurrency} is null)`,
     ),
+  ],
+);
+
+// One phone that gets notifications: the address its push service gave it and the keys to
+// encrypt for it. No cascade from user: deleteAccount removes them.
+export const pushPhone = pgTable(
+  "push_phone",
+  {
+    id: text("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()::text`),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    address: text("address").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("push_phone_userId_idx").on(table.userId)],
+);
+
+// One person's switches, one per kind (NOTIFY_KINDS holds the same defaults). No row means
+// the defaults. No cascade from user: deleteAccount removes it.
+export const notifySetting = pgTable("notify_setting", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id),
+  costs: boolean("costs").notNull().default(true),
+  payments: boolean("payments").notNull().default(true),
+  bookings: boolean("bookings").notNull().default(false),
+  schedule: boolean("schedule").notNull().default(false),
+  ideas: boolean("ideas").notNull().default(false),
+  approvals: boolean("approvals").notNull().default(false),
+  people: boolean("people").notNull().default(false),
+});
+
+// When a trip last sent a round of a limited kind (at most one every 30 minutes).
+export const notifyThrottle = pgTable(
+  "notify_throttle",
+  {
+    tripId: text("trip_id")
+      .notNull()
+      .references(() => trip.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // "schedule" | "ideas"
+    sentAt: timestamp("sent_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tripId, table.kind] }),
+    check("notify_throttle_kind_check", sql`${table.kind} in ('schedule', 'ideas')`),
   ],
 );

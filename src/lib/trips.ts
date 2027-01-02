@@ -118,6 +118,26 @@ export async function listMyTrips(userId: string): Promise<TripListItem[]> {
   return trips.map((row) => ({ ...row, members: byTrip.get(row.id) ?? [] }));
 }
 
+// The trips the person is in now, newest first, and whether they muted each one.
+export async function listTripMutes(userId: string): Promise<{ id: string; name: string; muted: boolean }[]> {
+  return db
+    .select({ id: trip.id, name: trip.name, muted: tripMember.muted })
+    .from(trip)
+    .innerJoin(tripMember, eq(tripMember.tripId, trip.id))
+    .where(and(eq(tripMember.userId, userId), activeSpot))
+    .orderBy(desc(trip.createdAt));
+}
+
+// Mutes or unmutes the person's own spot. False when they are not in the trip.
+export async function setTripMuted(tripId: string, userId: string, muted: boolean): Promise<boolean> {
+  const changed = await db
+    .update(tripMember)
+    .set({ muted })
+    .where(and(eq(tripMember.tripId, tripId), eq(tripMember.userId, userId), activeSpot))
+    .returning({ id: tripMember.id });
+  return changed.length > 0;
+}
+
 // The ids of the trips the person is in now that haven't ended: the last day is today or later
 // in the trip's own time zone. These are the trips a phone may keep a copy of.
 export async function listCurrentTripIds(userId: string, now: Date): Promise<string[]> {
@@ -453,6 +473,7 @@ export async function addGuest(
             addedBy: sql<string | null>`${userId}::text`.as("added_by"),
             joinedAt: sql<Date>`now()`.as("joined_at"),
             leftAt: sql<Date | null>`null::timestamp`.as("left_at"),
+            muted: sql<boolean>`false`.as("muted"),
           })
           .from(trip)
           .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
@@ -557,7 +578,7 @@ export async function listUnclaimedGuestsByInviteCode(
 
 // Adds the person to the trip that owns this code, or takes over a guest's spot, and returns
 // the trip id. Null when the code opens nothing, "taken" when the chosen spot was just
-// claimed or removed. Joining twice changes nothing. Only the join action calls this, never
+// claimed or removed. `joined` is false when the person was already in. Joining twice changes nothing. Only the join action calls this, never
 // a page load, so link previews and prefetching can't add anyone.
 //
 // Claiming is one UPDATE on the guest's row: the spot keeps its id and its place in the
@@ -567,7 +588,7 @@ export async function joinTripByInviteCode(
   code: string,
   userId: string,
   claimSpotId: string | null = null,
-): Promise<{ tripId: string } | "taken" | null> {
+): Promise<{ tripId: string; joined: boolean } | "taken" | null> {
   if (!isInviteCode(code)) return null;
   const found = await db
     .select({ id: trip.id })
@@ -584,11 +605,15 @@ export async function joinTripByInviteCode(
     .set({ leftAt: null })
     .where(and(eq(tripMember.tripId, tripId), eq(tripMember.userId, userId), isNotNull(tripMember.leftAt)))
     .returning({ id: tripMember.id });
-  if (back.length > 0) return { tripId };
+  if (back.length > 0) return { tripId, joined: true };
 
   if (!claimSpotId) {
-    await db.insert(tripMember).values({ tripId, userId }).onConflictDoNothing();
-    return { tripId };
+    const added = await db
+      .insert(tripMember)
+      .values({ tripId, userId })
+      .onConflictDoNothing()
+      .returning({ id: tripMember.id });
+    return { tripId, joined: added.length > 0 };
   }
 
   const viewer = alias(tripMember, "viewer");
@@ -615,10 +640,10 @@ export async function joinTripByInviteCode(
       if (isUniqueViolation(error)) return [];
       throw error;
     });
-  if (claimed.length > 0) return { tripId };
+  if (claimed.length > 0) return { tripId, joined: true };
   // Nothing changed: either the person is already in the trip (fine, same as joining twice)
   // or the spot is gone.
-  return (await isTripMember(tripId, userId)) ? { tripId } : "taken";
+  return (await isTripMember(tripId, userId)) ? { tripId, joined: false } : "taken";
 }
 
 export type ManagedMember = {

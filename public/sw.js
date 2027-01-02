@@ -86,3 +86,49 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(load(request));
   }
 });
+
+// Notifications. A message is { title, line, url }. One notification is shown for every message,
+// also an unreadable one: a browser takes the permission from a site that gets one and shows none.
+const HOME = "/trips";
+
+self.addEventListener("push", (event) => {
+  let message;
+  try {
+    message = event.data.json();
+  } catch {
+    // Shown without words below.
+  }
+  const { title, line, url } = message ?? {};
+  event.waitUntil(
+    self.registration.showNotification(title || "Sidequest", {
+      body: line || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      data: { url },
+    }),
+  );
+});
+
+// Only addresses on this site are opened.
+function pageToOpen(url) {
+  try {
+    const target = new URL(url || HOME, self.location.origin);
+    if (target.origin === self.location.origin) return target.href;
+  } catch {
+    // Not an address.
+  }
+  return new URL(HOME, self.location.origin).href;
+}
+
+// A window already on the page is focused. Otherwise a new one opens, so a half-typed form in an
+// open window is never lost.
+async function showPage(url) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const there = windows.find((client) => client.url === url);
+  await (there ? there.focus() : self.clients.openWindow(url));
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(showPage(pageToOpen(event.notification.data?.url)));
+});

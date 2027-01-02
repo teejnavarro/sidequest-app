@@ -1,9 +1,11 @@
 import { installed } from "@/lib/offline/installed";
+import { phoneNotifications } from "@/lib/offline/phone-notifications";
 import { openStore, type Store, type StoredRecord } from "@/lib/offline/store";
 import { readAnswer, toStoredTrip, type SavedAccount } from "@/lib/saved-copy-shape";
 
 // When this phone saves trips and when it erases them. A failed or unexpected answer never
-// erases anything: only Sidequest's own "nobody is signed in" and another person's id do.
+// erases anything: only Sidequest's own "nobody is signed in" and another person's id do. The
+// same two answers cancel this phone's notifications.
 
 const FRESH_MS = 15 * 60 * 1000;
 const REQUEST_MS = 20_000;
@@ -17,6 +19,7 @@ type Options = {
   now: () => number; // milliseconds
   installed: () => boolean;
   persist: () => Promise<unknown>;
+  cancelNotifications?: (personId: string) => Promise<unknown>;
 };
 
 export function createSync(options: Options) {
@@ -89,11 +92,13 @@ export function createSync(options: Options) {
   async function once(db: Store, { start, openTrips }: Pending) {
     await db.applyAgeRule(now());
     const state = await db.readState();
+    const owner = await db.readNotifyOwner(); // whose notifications this phone has
     let { eraseCount } = state; // everything later in this run is checked against it
     // Paused by now, the count may already be the one from after a sign-out's erase.
     if (paused) return keep(start, openTrips);
     const app = options.installed();
-    if (!app && state.personId === null) return;
+    // A tab with nothing saved has only notifications to look after, and only at a start.
+    if (!app && state.personId === null && !(start && owner !== null)) return;
 
     const due = (record: StoredRecord) => record.detailsErased || now() - record.savedAt >= FRESH_MS;
     if (!start && Math.abs(now() - state.reachedAt) < FRESH_MS) {
@@ -105,16 +110,27 @@ export function createSync(options: Options) {
     const response = await get("/saved-trips");
     if (response.status === 401) {
       const body = await response.json(); // a page that isn't JSON throws, and erases nothing
-      if (body?.signedIn === false) await db.eraseEverything();
+      if (body?.signedIn === false) {
+        // Neither waits for the other to work.
+        await Promise.allSettled([
+          db.eraseEverything(),
+          owner === null ? null : options.cancelNotifications?.(owner),
+        ]);
+      }
       return;
     }
     if (response.status !== 200) return;
     const { personId, tripIds } = (await response.json()) ?? {};
     if (typeof personId !== "string" || !Array.isArray(tripIds) || !tripIds.every((id) => typeof id === "string")) return;
-    if (state.personId !== null && state.personId !== personId) {
-      const next = await db.eraseEverything();
-      if (next !== eraseCount + 1) return; // something else erased meanwhile, such as a sign-out
-      eraseCount = next;
+    const otherSaved = state.personId !== null && state.personId !== personId;
+    const [erased] = await Promise.allSettled([
+      otherSaved ? db.eraseEverything() : null,
+      owner === null || owner === personId ? null : options.cancelNotifications?.(owner),
+    ]);
+    if (otherSaved) {
+      // Failed, or something else erased meanwhile, such as a sign-out.
+      if (erased.status !== "fulfilled" || erased.value !== eraseCount + 1) return;
+      eraseCount += 1;
     }
     await db.keepOnly(tripIds);
 
@@ -179,4 +195,5 @@ export const offlineSync = createSync({
   now: () => Date.now(),
   installed,
   persist: async () => navigator.storage?.persist(),
+  cancelNotifications: (personId) => phoneNotifications.cancel(personId),
 });

@@ -8,6 +8,7 @@ import { SignOutForm } from "@/components/sign-out-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, focusRing, quietButton, screenClass, skeleton } from "@/components/ui";
 import { NameForm } from "./name-form";
+import { NotificationsCard } from "./notifications-card";
 import { PaymentDetailsCard } from "./payment-details-card";
 
 async function ProfileContent() {
@@ -19,6 +20,7 @@ async function ProfileContent() {
         <Face userId={user.id} name={user.name} image={user.image} size={72} />
         <NameForm currentName={user.name} />
       </div>
+      <NotificationsCard userId={user.id} />
       <PaymentDetailsCard userId={user.id} />
       <SignOutForm className={`${quietButton} w-full`}>
         <SignOut size={20} weight="bold" aria-hidden="true" />
@@ -54,6 +56,7 @@ function ProfileLoading() {
   return (
     <div aria-hidden="true" className="grid gap-4">
       <div className={`h-64 ${skeleton} rounded-card bg-chip`} />
+      <div className={`h-52 ${skeleton} rounded-card bg-chip`} />
       <div className={`h-56 ${skeleton} rounded-card bg-chip`} />
       <div className={`h-12 ${skeleton} rounded-full bg-chip`} />
     </div>

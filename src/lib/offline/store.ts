@@ -22,6 +22,8 @@ export type State = {
 
 const EMPTY: State = { on: false, personId: null, reachedAt: 0, newestSeen: 0, eraseCount: 0 };
 const STATE_KEY = "app";
+// Whose notifications this phone has. Its own key, so eraseEverything leaves it alone.
+const OWNER_KEY = "notifications";
 
 const ask = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -129,6 +131,20 @@ export async function openStore(idb: IDBFactory = indexedDB) {
 
     readTrips: () =>
       run("readonly", async (trips) => (await recordsIn(trips)).filter((record) => record.format === SAVED_FORMAT)),
+
+    readNotifyOwner: () =>
+      run("readonly", async (_, state) => ((await ask(state.get(OWNER_KEY))) as string | undefined) ?? null),
+
+    writeNotifyOwner: (personId: string) =>
+      run("readwrite", async (_, state) => {
+        await ask(state.put(personId, OWNER_KEY));
+      }),
+
+    // Only while that person is still the owner.
+    clearNotifyOwner: (personId: string) =>
+      run("readwrite", async (_, state) => {
+        if ((await ask(state.get(OWNER_KEY))) === personId) await ask(state.delete(OWNER_KEY));
+      }),
 
     close: () => db.close(),
   };

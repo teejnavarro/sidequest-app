@@ -42,6 +42,7 @@ export default function PrivacyPage() {
             <li>What you add to trips: ideas, votes, the schedule, costs and payments.</li>
             <li>Payment details and QR images you save, and receipts you add.</li>
             <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
+            <li>If you turn on notifications: an address your phone gives us so they can reach it.</li>
           </ul>
         </Section>
         <Section title="What's saved on phones">
@@ -74,7 +75,8 @@ export default function PrivacyPage() {
         <Section title="Where it lives">
           <p>
             On Vercel (the website) and Neon (the database). Images are in private storage and only open after
-            the app checks who you are. Sidequest never sells your data, and has no ads or trackers of its own.
+            the app checks who you are. Sidequest never sells your data, and has no ads or trackers of its own. Apple, Google or your
+            browser&apos;s maker delivers notifications, if you turn them on.
           </p>
         </Section>
         <Section title="Deleting your account">

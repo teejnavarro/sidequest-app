@@ -528,3 +528,96 @@ describe("account deletion on the dev database", () => {
     expect(deleted.flat()).toEqual([]);
   });
 });
+
+// Its own people, so that it says nothing about the account above. A later ticket adds feedback.
+describe("what deleting an account does to its notifications", () => {
+  const PREFIX = "qa-dev-leaving-";
+  const LEAVER = `${PREFIX}me-${RUN}`;
+  const FRIEND = `${PREFIX}friend-${RUN}`;
+  let db: (typeof import("./db"))["db"];
+  let trips: typeof import("./trips");
+  let account: typeof import("./account");
+  let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
+  let orm: typeof import("drizzle-orm");
+  let owned: string; // the leaver's own, with the friend in it
+  let left: string; // the friend's; the leaver muted it and then left
+
+  async function cleanUp() {
+    const { like } = orm;
+    const mine = `${PREFIX}%`;
+    if (schema.pushPhone) await db.delete(schema.pushPhone).where(like(schema.pushPhone.userId, mine));
+    if (schema.notifySetting) await db.delete(schema.notifySetting).where(like(schema.notifySetting.userId, mine));
+    await db.delete(schema.trip).where(like(schema.trip.ownerId, mine)); // its spots go with it
+    await db.delete(schema.user).where(like(schema.user.id, mine));
+  }
+
+  beforeAll(async () => {
+    vi.stubEnv("DATABASE_URL", devDatabaseAddress());
+    vi.stubEnv("PREVIEW_DATABASE_URL", "");
+    ({ db } = await import("./db"));
+    trips = await import("./trips");
+    account = await import("./account");
+    schema = {
+      ...(await import("@/db/trip-schema")),
+      ...(await import("@/db/auth-schema")),
+    };
+    orm = await import("drizzle-orm");
+    await cleanUp(); // anything left by an earlier crashed run
+    await db
+      .insert(schema.user)
+      .values([LEAVER, FRIEND].map((id) => ({ id, name: "Test", email: `${id}@example.test` })));
+    owned = await trips.createTrip(LEAVER, tripInput);
+    left = await trips.createTrip(FRIEND, tripInput);
+    await db.insert(schema.tripMember).values([
+      { tripId: owned, userId: FRIEND, leftAt: null },
+      { tripId: left, userId: LEAVER, leftAt: new Date() },
+    ]);
+  });
+
+  afterAll(async () => {
+    if (!orm) return;
+    await cleanUp();
+    expect(await db.select().from(schema.user).where(orm.like(schema.user.id, `${PREFIX}%`))).toEqual([]);
+  });
+
+  async function kept(userId: string) {
+    const { and, eq } = orm;
+    const spots = await db
+      .select({ tripId: schema.tripMember.tripId })
+      .from(schema.tripMember)
+      .where(and(eq(schema.tripMember.userId, userId), eq(schema.tripMember.muted, true)));
+    return {
+      phones: (await db.select().from(schema.pushPhone).where(eq(schema.pushPhone.userId, userId))).length,
+      switches: (await db.select().from(schema.notifySetting).where(eq(schema.notifySetting.userId, userId))).length,
+      muted: spots.map((row) => row.tripId).sort(),
+    };
+  }
+
+  it("leaves no phone, switch or muted trip of that person, and a refused one changes nothing", async () => {
+    expect(schema.pushPhone, "trip-schema.ts has the phones").toBeDefined();
+    expect(schema.notifySetting, "trip-schema.ts has the switches").toBeDefined();
+    await db.insert(schema.pushPhone).values(
+      [LEAVER, LEAVER, FRIEND].map((userId, index) => ({
+        userId,
+        address: `https://fcm.googleapis.com/fcm/send/${PREFIX}${index}-${RUN}`,
+        p256dh: "made-up",
+        auth: "made-up",
+      })),
+    );
+    await db.insert(schema.notifySetting).values([{ userId: LEAVER }, { userId: FRIEND }]);
+    await db.update(schema.tripMember).set({ muted: true }).where(orm.inArray(schema.tripMember.userId, [LEAVER, FRIEND]));
+    const friends = { phones: 1, switches: 1, muted: [owned, left].sort() };
+
+    expect(await account.deleteAccount(LEAVER)).toBe("owns-shared-trips");
+    expect(await kept(LEAVER)).toEqual({ phones: 2, switches: 1, muted: [owned, left].sort() });
+
+    const [friendSpot] = await db
+      .select({ id: schema.tripMember.id })
+      .from(schema.tripMember)
+      .where(orm.and(orm.eq(schema.tripMember.tripId, owned), orm.eq(schema.tripMember.userId, FRIEND)));
+    expect(await trips.transferOwnership(owned, friendSpot!.id, LEAVER)).toBe(true);
+    expect(await account.deleteAccount(LEAVER)).toBe("ok");
+    expect(await kept(LEAVER)).toEqual({ phones: 0, switches: 0, muted: [] });
+    expect(await kept(FRIEND)).toEqual(friends);
+  });
+});

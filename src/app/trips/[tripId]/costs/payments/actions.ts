@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { deleteImages, putImage } from "@/lib/blob-store";
 import { getCurrentUser } from "@/lib/current-user";
 import { readJpegUpload } from "@/lib/image-file";
+import { notifyLater } from "@/lib/notify-later";
 import { validatePaymentRecord } from "@/lib/payment-input";
 import type { PayFormState, PayFormValues, PaymentDeleteState } from "@/lib/payment-form-state";
 import { deletePayment, getPayPageForMember, recordPayment } from "@/lib/payments";
@@ -104,6 +105,7 @@ export async function recordPaymentAction(
   }
 
   if (outcome !== "ok" && receiptPath) await deleteImages([receiptPath]);
+  if (outcome === "ok") notifyLater({ kind: "payments", tripId, actorId: user.id, paymentId });
   if (outcome !== "not-allowed") refresh(tripId);
   redirect(balancesAddress(tripId)); // redirect works by throwing: keep it outside try/catch
 }
