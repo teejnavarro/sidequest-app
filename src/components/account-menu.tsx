@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { SignOut, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { ChatCircleText, SignOut, Tray, UserCircle } from "@phosphor-icons/react/dist/ssr";
 import { SignOutForm } from "@/components/sign-out-form";
 import { ThemePicker } from "@/components/theme-picker";
 import { focusRing } from "@/components/ui";
@@ -12,7 +12,7 @@ const row = `flex min-h-11 w-full items-center gap-2.5 rounded-field px-2.5 text
 
 // Your face on My trips opens this menu. It is a native popover, so tapping outside, Escape
 // and returning the focus come from the browser. It grows out of the middle of the face.
-export function AccountMenu({ children }: { children: React.ReactNode }) {
+export function AccountMenu({ owner, children }: { owner: boolean; children: React.ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -57,6 +57,16 @@ export function AccountMenu({ children }: { children: React.ReactNode }) {
             <UserCircle size={20} weight="bold" aria-hidden="true" />
             Profile
           </Link>
+          <Link href="/feedback?from=trips" className={row}>
+            <ChatCircleText size={20} weight="bold" aria-hidden="true" />
+            Send feedback
+          </Link>
+          {owner ? (
+            <Link href="/feedback/inbox" className={row}>
+              <Tray size={20} weight="bold" aria-hidden="true" />
+              Feedback inbox
+            </Link>
+          ) : null}
           <div className="border-y border-line px-2.5 py-3">
             <ThemePicker />
           </div>

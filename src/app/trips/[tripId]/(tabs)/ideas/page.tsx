@@ -12,6 +12,7 @@ import { IdeaCard } from "@/components/idea-card";
 import { IdeaSearch } from "@/components/idea-search";
 import { IdeaTypeIcon } from "@/components/idea-type";
 import { PlanLockedNote } from "@/components/plan-locked-note";
+import { FeedbackLine } from "@/components/feedback-line";
 import {
   cardClass,
   chipClass,
@@ -75,6 +76,7 @@ async function IdeasContent({
         <h2 className="text-[19px]">{title}</h2>
         <p>{text}</p>
       </section>
+      <FeedbackLine from="ideas" />
     </main>
   );
 
@@ -88,6 +90,7 @@ async function IdeasContent({
           <h2 className="text-[19px]">Every idea is on the schedule.</h2>
           {addButton}
         </section>
+        <FeedbackLine from="ideas" />
       </main>
     );
   }
@@ -102,6 +105,7 @@ async function IdeasContent({
           <p className="text-[13px] text-muted">Start with one place you&apos;d love to go.</p>
           {addButton}
         </section>
+        <FeedbackLine from="ideas" />
       </main>
     );
   }
@@ -154,6 +158,7 @@ async function IdeasContent({
       <IdeaSearch key={selected} filters={filters} groups={groups} />
 
       {locked ? null : addButton}
+      <FeedbackLine from="ideas" />
     </main>
   );
 }

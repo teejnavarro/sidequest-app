@@ -11,6 +11,7 @@ import { dayLabel } from "@/lib/schedule-options";
 import { BalanceLine } from "@/components/balance-line";
 import { CostCategoryIcon } from "@/components/cost-category";
 import { SwipeRow } from "@/components/swipe-row";
+import { FeedbackLine } from "@/components/feedback-line";
 import { cardClass, focusRing, linkClass, primaryButton, screenClass, skeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Costs | Sidequest" };
@@ -137,6 +138,7 @@ async function CostsContent({ params }: { params: Promise<{ tripId: string }> })
           {logButton}
         </section>
         <CostLinks tripId={tripId} trashCount={trashCount} download={false} />
+        <FeedbackLine from="costs" />
       </main>
     );
   }
@@ -174,6 +176,7 @@ async function CostsContent({ params }: { params: Promise<{ tripId: string }> })
       </section>
 
       <CostLinks tripId={tripId} trashCount={trashCount} download />
+      <FeedbackLine from="costs" />
     </main>
   );
 }
