@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useActionState, useLayoutEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowClockwise, Bug, Check, Sparkle, WifiSlash } from "@phosphor-icons/react/dist/ssr";
 import { sendFeedbackAction } from "@/app/feedback/actions";
 import { ChoiceChips, Field, describedBy } from "@/components/form-fields";
@@ -61,13 +61,22 @@ export function FeedbackForm({ screen, device }: { screen: FeedbackScreen | null
   useLayoutEffect(() => () => setClosed(state), [state]);
   const sent = outcome === "sent" && closed !== state;
   const offline = outcome === "offline";
+  // The card takes the focus from the hidden form, once for each answer. Going by the answer
+  // leaves the focus alone on a kept page shown again, and moves it after a second failed try.
+  const card = useRef<HTMLDivElement>(null);
+  const focused = useRef<FeedbackFormState | null>(null);
+  useEffect(() => {
+    if ((!sent && !offline) || focused.current === state) return;
+    focused.current = state;
+    card.current?.focus();
+  }, [state, sent, offline]);
   const screenName = FEEDBACK_SCREENS.find((item) => item.value === screen)?.label;
   const help = errors.message ? undefined : "Leave out account numbers and codes.";
 
   return (
     <>
       {sent ? (
-        <div role="status" className={`${cardClass} gap-3 p-5`}>
+        <div ref={card} tabIndex={-1} role="status" className={`${cardClass} gap-3 p-5 outline-none`}>
           <span className={circle}>
             <Check size={22} weight="bold" aria-hidden="true" />
           </span>
@@ -79,7 +88,7 @@ export function FeedbackForm({ screen, device }: { screen: FeedbackScreen | null
         </div>
       ) : null}
       {offline ? (
-        <div role="alert" className={`${cardClass} gap-3 px-5 py-6`}>
+        <div ref={card} tabIndex={-1} role="alert" className={`${cardClass} gap-3 px-5 py-6 outline-none`}>
           <span className={circle}>
             <WifiSlash size={22} weight="bold" aria-hidden="true" />
           </span>
