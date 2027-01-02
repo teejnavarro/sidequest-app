@@ -109,10 +109,10 @@ describe("top action", () => {
 });
 
 describe("static page", () => {
-  it("always links the privacy note and the code", () => {
+  it('links "Your data and privacy" in the hero and at the last stop, and the code', () => {
     const html = renderStatic();
-    expect(html).toContain('href="/privacy"');
-    expect(html).toContain("Privacy note");
+    const privacyLinks = [...html.matchAll(/<a [^>]*href="\/privacy"[^>]*>([^<]*)<\/a>/g)].map(([, words]) => words);
+    expect(privacyLinks).toEqual(["Your data and privacy", "Your data and privacy"]);
     expect(html).toContain('href="https://github.com/teejnavarro/sidequest-app"');
   });
 
