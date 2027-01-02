@@ -94,7 +94,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="text-[13px] text-muted">Updated 1 January 2027.</p>
+        <p className="text-[13px] text-muted">Updated 2 January 2027.</p>
       </main>
     </>
   );
