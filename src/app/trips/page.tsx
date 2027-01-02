@@ -1,13 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
+import { INSTALL_CARD_COOKIE } from "@/lib/install";
 import { isOwner } from "@/lib/owner";
 import { listMyTrips } from "@/lib/trips";
 import { AccountMenu } from "@/components/account-menu";
 import { Band } from "@/components/band";
 import { Face } from "@/components/face";
+import { InstallCard } from "@/components/install-card";
 import { TripCard } from "@/components/trip-card";
 import {
   cardClass,
@@ -20,6 +23,7 @@ async function TripsContent() {
   const user = await getCurrentUserForPage();
   const trips = await listMyTrips(user.id);
   const now = new Date(); // after the session was read, so it is request-time
+  const askToGetApp = !(await cookies()).has(INSTALL_CARD_COOKIE);
 
   return (
     <>
@@ -45,6 +49,7 @@ async function TripsContent() {
           </div>
         ) : (
           <>
+            {askToGetApp ? <InstallCard /> : null}
             {trips.map((trip) => (
               <TripCard key={trip.id} trip={trip} now={now} />
             ))}

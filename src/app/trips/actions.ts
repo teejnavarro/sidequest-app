@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { INSTALL_CARD_COOKIE } from "@/lib/install";
 import { validateLastDay, validateTripInput } from "@/lib/trip-input";
 import type { LastDayFormState, TripFormState, TripFormValues } from "@/lib/trip-form-state";
 import { formatTripRange, isTripOverAt } from "@/lib/trip-dates";
@@ -186,4 +188,16 @@ export async function leaveTripAction(
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`, "layout");
   redirect("/trips"); // redirect works by throwing: keep it outside try/catch
+}
+
+// The X on the "Get the app" card: this phone stops being asked, also after signing out. No
+// session check, because nothing of anybody's is read or changed.
+export async function closeInstallCardAction(): Promise<void> {
+  (await cookies()).set(INSTALL_CARD_COOKIE, "closed", {
+    maxAge: 400 * 24 * 60 * 60, // the longest a browser keeps one
+    path: "/trips",
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+  });
 }
