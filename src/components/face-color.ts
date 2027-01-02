@@ -11,6 +11,9 @@ export function faceColorIndex(userId: string): number {
 
 const CLASSES = ["bg-face-1", "bg-face-2", "bg-face-3", "bg-face-4"];
 
+// For a color number already picked, such as one in a saved trip.
+export const faceClassByColor = (color: number) => CLASSES[color] ?? CLASSES[0];
+
 export function faceColorClass(userId: string): string {
   return CLASSES[faceColorIndex(userId)];
 }

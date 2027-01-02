@@ -8,6 +8,7 @@ import { deleteImages } from "@/lib/blob-store";
 import { isMemberOf, notOverYet } from "@/lib/ideas";
 import { isInviteCode } from "@/lib/invite-code";
 import type { TripInput } from "@/lib/trip-input";
+import { isTripOverAt } from "@/lib/trip-dates";
 
 // The one door to trip data. Every function here checks that the person is a member
 // of the trip inside the same database query, so a stranger can never get a row.
@@ -115,6 +116,17 @@ export async function listMyTrips(userId: string): Promise<TripListItem[]> {
     byTrip.set(tripId, [...(byTrip.get(tripId) ?? []), member]);
   }
   return trips.map((row) => ({ ...row, members: byTrip.get(row.id) ?? [] }));
+}
+
+// The ids of the trips the person is in now that haven't ended: the last day is today or later
+// in the trip's own time zone. These are the trips a phone may keep a copy of.
+export async function listCurrentTripIds(userId: string, now: Date): Promise<string[]> {
+  const rows = await db
+    .select({ id: trip.id, endDate: trip.endDate, timeZone: trip.timeZone })
+    .from(trip)
+    .innerJoin(tripMember, eq(tripMember.tripId, trip.id))
+    .where(and(eq(tripMember.userId, userId), activeSpot));
+  return rows.filter((row) => !isTripOverAt(row, now)).map((row) => row.id);
 }
 
 // The trip plus its owner's name and photo, or null when it does not exist or the

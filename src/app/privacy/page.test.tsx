@@ -56,8 +56,22 @@ describe("PrivacyPage", () => {
     expect(html).toContain(
       "A receipt photo on a cost: everyone in the trip right now. It stays with the trip if the person who added it deletes their account.",
     );
-    expect(html).toContain("Updated 28 December 2026.");
+    // The day it was last changed; the exact day moves with the merge.
+    expect(html).toMatch(/>Updated \d{1,2} [A-Z][a-z]+ 20\d\d\.</);
     // The fallback is the signed-out band, so the header is never empty.
     expect(html).toContain('href="/"');
+  });
+
+  it("says what is saved on phones, after what Sidequest keeps", () => {
+    const html = renderStatic().replaceAll("&#x27;", "'");
+    const card = html.match(/<section[^>]*><h2[^>]*>What's saved on phones<\/h2>[^]*?<\/section>/)?.[0] ?? "";
+    expect([...card.matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line)).toEqual([
+      "If you get the app, your current and upcoming trips are saved on your phone so they open with no signal.",
+      "Your friends' phones save your payment details the same way.",
+      "Those details are hidden on a phone that has had no internet for 7 days. Once it's back online, trips that person has left are erased.",
+      "Signing out erases everything saved on that phone.",
+    ]);
+    const titles = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map(([, title]) => title);
+    expect(titles.slice(0, 3)).toEqual(["What Sidequest keeps", "What's saved on phones", "Who sees it"]);
   });
 });

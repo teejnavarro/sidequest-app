@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Compass, ShieldCheck, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
-import { signOut } from "@/app/actions";
 import { Face } from "@/components/face";
+import { SignOutForm } from "@/components/sign-out-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, focusRing, quietButton, screenClass, skeleton } from "@/components/ui";
 import { NameForm } from "./name-form";
@@ -20,12 +20,10 @@ async function ProfileContent() {
         <NameForm currentName={user.name} />
       </div>
       <PaymentDetailsCard userId={user.id} />
-      <form action={signOut}>
-        <button type="submit" className={`${quietButton} w-full`}>
-          <SignOut size={20} weight="bold" aria-hidden="true" />
-          Sign out
-        </button>
-      </form>
+      <SignOutForm className={`${quietButton} w-full`}>
+        <SignOut size={20} weight="bold" aria-hidden="true" />
+        Sign out
+      </SignOutForm>
       <div className="grid">
         <Link
           href="/"

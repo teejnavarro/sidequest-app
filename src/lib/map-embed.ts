@@ -22,19 +22,38 @@ const decode = (value: string) => {
   }
 };
 
+// The name or the words searched for in a link's address.
+function wordsFrom({ pathname, searchParams }: URL): string | undefined {
+  const named = pathname.match(/^\/maps\/(?:place|search)\/([^/@][^/]*)/);
+  return (named && decode(named[1])) || searchParams.get("query")?.trim() || searchParams.get("q")?.trim();
+}
+
+// Only digits, signs and compass letters: a position written out, not words.
+const COORDINATES = /^(?:loc:)?[-+\d\s.,;°º'’"″′NSEW]+$/i;
+
+// The words a full Google Maps link names its place by, for reading without a map. Never its
+// coordinates. Null when the link has none.
+export function placeWords(url: string): string | null {
+  if (!isMapsLink(url) || isShortMapsLink(url)) return null;
+  const parsed = new URL(url);
+  if (parsed.pathname.startsWith("/maps/dir")) return null;
+  const words = wordsFrom(parsed);
+  return words && !words.startsWith("place_id:") && !COORDINATES.test(words) ? words : null;
+}
+
 // What to look for on the map: the exact pin when the link has one, then the place's name or
 // the words searched for, then the middle of the view. Null when the link names no one place,
 // such as directions.
 function placeIn(url: string): string | null {
   if (!isMapsLink(url) || isShortMapsLink(url)) return null;
-  const { pathname, searchParams } = new URL(url);
+  const parsed = new URL(url);
+  const { pathname } = parsed;
   if (pathname.startsWith("/maps/dir")) return null;
 
   const pin = [...pathname.matchAll(PIN)].at(-1);
   if (pin) return `${pin[1]},${pin[2]}`;
 
-  const named = pathname.match(/^\/maps\/(?:place|search)\/([^/@][^/]*)/);
-  const words = (named && decode(named[1])) || searchParams.get("query")?.trim() || searchParams.get("q")?.trim();
+  const words = wordsFrom(parsed);
   if (words) return words.startsWith("place_id:") ? null : words;
 
   const centre = pathname.match(CENTRE);

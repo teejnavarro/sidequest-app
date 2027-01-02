@@ -44,6 +44,17 @@ export default function PrivacyPage() {
             <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
           </ul>
         </Section>
+        <Section title="What's saved on phones">
+          <ul className={listClass}>
+            <li>If you get the app, your current and upcoming trips are saved on your phone so they open with no signal.</li>
+            <li>Your friends&apos; phones save your payment details the same way.</li>
+            <li>
+              Those details are hidden on a phone that has had no internet for 7 days. Once it&apos;s back online, trips
+              that person has left are erased.
+            </li>
+            <li>Signing out erases everything saved on that phone.</li>
+          </ul>
+        </Section>
         <Section title="Who sees it">
           <ul className={listClass}>
             <li>Only people in a trip see that trip.</li>
@@ -83,7 +94,7 @@ export default function PrivacyPage() {
           </a>
           .
         </p>
-        <p className="text-[13px] text-muted">Updated 28 December 2026.</p>
+        <p className="text-[13px] text-muted">Updated 2 January 2027.</p>
       </main>
     </>
   );

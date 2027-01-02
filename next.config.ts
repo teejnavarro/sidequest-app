@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 
+// A new id for every build, so each build replaces the no-internet page the worker keeps. Put on
+// process.env once, so the build's worker processes get the same value.
+process.env.SIDEQUEST_BUILD_ID ??= process.env.VERCEL_DEPLOYMENT_ID ?? String(Date.now());
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.SIDEQUEST_BUILD_ID },
   // Sent on every path. The Content-Security-Policy has no rules for scripts, because static
   // pages carry inline scripts.
   async headers() {
@@ -19,6 +23,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The service worker: the browser asks for it again instead of keeping an old one.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
   cacheComponents: true,

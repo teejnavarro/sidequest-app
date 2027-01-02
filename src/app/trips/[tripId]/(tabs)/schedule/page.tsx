@@ -2,17 +2,19 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AirplaneTilt, Bed, CalendarPlus, Lightbulb } from "@phosphor-icons/react/dist/ssr";
+import { CalendarPlus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { listScheduleForMember, type ScheduleListItem } from "@/lib/schedule";
 import { listBookingsForMember } from "@/lib/bookings";
 import { mergeDay, scheduleRowsFor, type BookingRow } from "@/lib/booking-schedule";
-import { tripDays, whenLabel } from "@/lib/schedule-options";
+import { tripDays } from "@/lib/schedule-options";
 import { isTripOver, todayInZone } from "@/lib/trip-dates";
 import { DragHandle } from "@/components/drag-handle";
+import { SavedNote } from "@/components/offline/saved-note";
 import { PlanLockedNote } from "@/components/plan-locked-note";
 import { ScrollToToday } from "@/components/scroll-to-today";
+import { BookingRowContent, bookingRowClass, ItemRowContent, itemRowClass } from "@/components/schedule-rows";
 import {
   cardClass,
   focusRing,
@@ -38,36 +40,20 @@ function ItemRow({
   canDrag: boolean;
   locked: boolean;
 }) {
-  const grid = "grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-2.5";
-  const content = (
-    <>
-      <span className="text-[13px] font-bold text-blue-text tabular-nums">
-        {whenLabel(item.slot, item.time)}
-      </span>
-      <span className="text-[15px] font-bold wrap-anywhere">{item.name}</span>
-      <span className="col-start-2 text-xs text-muted wrap-anywhere">
-        {item.fromIdea ? (
-          <>
-            <Lightbulb size={14} weight="bold" aria-hidden="true" className="mr-1 inline align-text-bottom" />
-            From ideas ·{" "}
-          </>
-        ) : item.notes ? (
-          <span className="block whitespace-pre-line">{item.notes}</span>
-        ) : null}
-        Last changed by {item.updatedBy.firstName}
-      </span>
-    </>
-  );
+  const content = <ItemRowContent item={item} lastChangedBy={item.updatedBy.firstName} />;
   if (locked) {
     return (
       <li className="border-t border-line first:border-t-0">
-        <div className={grid}>{content}</div>
+        <div className={itemRowClass}>{content}</div>
       </li>
     );
   }
   return (
     <li data-drag-item className={`border-t border-line first:border-t-0 ${canDrag ? "grid grid-cols-[minmax(0,1fr)_auto]" : ""}`}>
-      <Link href={`/trips/${tripId}/schedule/${item.id}/edit`} className={`${grid} ${focusRing}`}>
+      <Link
+        href={`/trips/${tripId}/schedule/${item.id}/edit`}
+        className={`${itemRowClass} ${focusRing}`}
+      >
         {content}
       </Link>
       {canDrag ? <DragHandle tripId={tripId} itemId={item.id} day={item.day} /> : null}
@@ -77,21 +63,10 @@ function ItemRow({
 
 // A booking's row: the same grid as an item, in a blue fill, opening the booking's card.
 function BookingRowItem({ row, tripId }: { row: BookingRow; tripId: string }) {
-  const Icon = row.kind === "flight" ? AirplaneTilt : Bed;
   return (
     <li className="border-t border-line first:border-t-0">
-      <Link
-        href={`/trips/${tripId}/bookings#booking-${row.bookingId}`}
-        className={`-mx-2.5 grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 rounded-xl bg-blue-soft px-2.5 py-2.5 ${focusRing}`}
-      >
-        <span className="text-[13px] font-bold text-blue-text tabular-nums">{row.when}</span>
-        <span className="text-[15px] font-bold wrap-anywhere">{row.title}</span>
-        {row.detail ? (
-          <span className="col-start-2 text-xs text-muted wrap-anywhere">
-            <Icon size={14} weight="bold" aria-hidden="true" className="mr-1 inline align-text-bottom text-blue-text" />
-            {row.detail}
-          </span>
-        ) : null}
+      <Link href={`/trips/${tripId}/bookings#booking-${row.bookingId}`} className={`${bookingRowClass} ${focusRing}`}>
+        <BookingRowContent row={row} />
       </Link>
     </li>
   );
@@ -177,7 +152,7 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
 
   return (
     <main className={`${screenClass} flex-1`}>
-      {locked ? <PlanLockedNote /> : null}
+      {locked ? <PlanLockedNote /> : <SavedNote tripId={tripId} />}
       {days.map((day) => (
         <DayCard
           key={day.day}

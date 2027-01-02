@@ -218,7 +218,7 @@ Reference: `.lavish/account-alignment.html`.
 - **After deleting:** the sign-in page shows a muted line "Your account is deleted." above the Google button.
 - **Sign-in page:** a small muted underlined "Privacy note" link under the Google button.
 - **Former member:** the name is "Former member" and nobody can pick it as their own name. Where left people already get "(left the trip)" it reads "Former member (left the trip)". The face is a `chip` circle with a muted `User` icon, never initials. The Pay page says "This person deleted their account, so there are no details to show."
-- **Privacy note page (`/privacy`, public):** task band titled "Privacy note", back link "Profile" when signed in and "Sidequest" when signed out. Four cards (19px titles): "What Sidequest keeps", "Who sees it", "Where it lives", "Deleting your account", then a muted line "Questions? Ask the person who invited you, or Sidequest's maker on GitHub." (GitHub links to the public repo) and a muted "Updated 28 December 2026." Change the date whenever the words change. Since SQ-044 (owner-approved in Lavish 2026-12-27) "What Sidequest keeps" starts with "From Google: your name, email and photo." (without "Nothing else.") and ends with a fourth line: "A sign-in record, so you stay signed in. It doesn't include your internet address or phone type."
+- **Privacy note page (`/privacy`, public):** task band titled "Privacy note", back link "Profile" when signed in and "Sidequest" when signed out. Five cards (19px titles): "What Sidequest keeps", "What's saved on phones" (four lines, SQ-046), "Who sees it", "Where it lives", "Deleting your account", then a muted line "Questions? Ask the person who invited you, or Sidequest's maker on GitHub." (GitHub links to the public repo) and a muted "Updated 2 January 2027." Change the date whenever the words change. Since SQ-044 (owner-approved in Lavish 2026-12-27) "What Sidequest keeps" starts with "From Google: your name, email and photo." (without "Nothing else.") and ends with a fourth line: "A sign-in record, so you stay signed in. It doesn't include your internet address or phone type."
 
 ## Cost breakdown and balance list (SQ-035, owner-approved in Lavish 2026-11-27)
 
@@ -284,6 +284,24 @@ Reference: `.lavish/bookings-costs-alignment.html` (in the `feature/bookings-cos
 - **Three versions by size:** large (thin dashes and the plane), medium (thicker dashes and a bigger plane, for the icon on a phone's home screen) and small (one solid S, because dashes blur). The browser tab uses the small one without the plane.
 - **Next to the name:** on the homepage band, the map without its blue square, 34px wide, left of "Sidequest" with a 10px gap. On the invite page, the icon with its blue square and rounded corners, 36px, left of "Sidequest" with the same gap. It is decoration, so screen readers skip it and hear only the name.
 - **On the phone:** the name under the icon is "Sidequest". It opens on My trips, with no browser bar, and the band color around it.
+
+## No internet (SQ-046, owner-approved in Lavish 2026-12-27)
+
+These screens show only when the installed app can't reach Sidequest. They are for reading: no add, edit, vote or delete buttons anywhere.
+
+- **The bar on top:** full width in `ink` with `bg` text, 13px bold, `WifiSlash` 18px. "No internet. This is your trip as of today, 09:12." When the copy is from another day: "No internet. This is your trip as of Sat, May 1." With nothing saved, only "No internet."
+- **Trip header:** the usual band with "My trips" back, the name, place, dates, zone and the amber day tag. No pencil, no faces, no "Invite people". The four tabs stay.
+- **The quiet note** first on Schedule and Bookings: a `chip` note (12px corners) with `LockSimple` in `blue-text`, "You can still see your trip. To add or change something, wait until you have internet again."
+- **Schedule:** the live day cards without links or grips. Today keeps its blue edge and "Today" tag.
+- **Bookings:** the live card without price, logged cost, "Last changed by" or buttons, except Copy for the booking reference. A stay says "4 nights" under its name, then the check-in and check-out panel, then a muted "Address" with the address in bold, and muted "You need internet to see the map."
+- **Costs:** one card "Pay someone back", muted "You need internet to see costs and balances, but you can still pay a friend with these details." Then each friend who saved details: 36px initials and name, and per account the icon, label, account name, 22px number with Copy, and the QR centered on white at 180px.
+  - Nobody saved any: `Wallet`, "No payment details to show", "None of your friends in this trip had added any when this phone last had internet. You need internet to see costs and balances."
+  - After 7 days: `EyeSlash`, "Payment details are hidden", "This phone has had no internet for 7 days, so we've hidden your friends' payment details to keep them safe. They come back once you have internet."
+- **Ideas:** `Lightbulb`, "You need internet to see ideas", "You can still see your schedule, bookings and payment details."
+- **My trips:** a card per saved trip with name, day tag, place and route line, then `CheckCircle` "Saved on this phone" in bold `blue-text`. Under the cards, centered and muted: "You need internet to see past trips, and trips you haven't opened on this phone." Nothing saved: `WifiSlash`, "No trips to show yet", "Open a trip once while you have internet. After that, you can see it here even without internet."
+- **Cards with only a message** have the icon in a 40px `blue-soft` circle, a 19px title, one paragraph and a quiet full-width "Try again" with `ArrowClockwise`.
+- **With internet, in the installed app:** Schedule starts with a `blue-soft` note with `CheckCircle`, "**Saved on this phone, today at 09:12.** You can see the schedule, bookings and payment details even without internet." It shows only once the copy is really on the phone.
+- **Privacy note:** a new card "What's saved on phones" after "What Sidequest keeps", with four lines: "If you get the app, your current and upcoming trips are saved on your phone so they open with no signal.", "Your friends' phones save your payment details the same way.", "Those details are hidden on a phone that has had no internet for 7 days. Once it's back online, trips that person has left are erased.", "Signing out erases everything saved on that phone."
 
 ## Finished trips (SQ-054, owner-approved in Lavish 2026-12-27)
 
