@@ -1236,8 +1236,17 @@ checks that both agree one second before midnight and at midnight, for every zon
 A wrong end date, or a trip that ran longer, would lock the plan for good. So the owner can move the last
 day, and only later. Move it to today or later and everyone can change the plan again.
 
+### A warning is not a lock
+
+New trip and Edit trip now say so when the last day you pick has already passed in the trip's time zone, so
+nobody closes a trip without knowing. Your phone works the line out as you pick. That is quick, but it is
+only a hint, because a phone's clock can be wrong. It never stops the save, and the server still decides
+with its own clock whether the trip is over.
+
 ### Your action items
 
 - Before the merge, on the staging site: open a trip that is over, look at all four tabs and Trip settings,
   move the last day to today, add an idea, then set the last day back to yesterday on Edit trip.
 - After the merge, open a finished trip on the live site, see the note, and add one cost to it.
+- On the staging site: on New trip pick yesterday as the last day, see the line, then pick a later day and
+  see it go.
