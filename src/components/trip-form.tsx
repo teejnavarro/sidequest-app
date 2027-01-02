@@ -1,11 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useLayoutEffect, useRef, useState } from "react";
+import { LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { createTripAction, updateTripAction } from "@/app/trips/actions";
 import type { TripFormState, TripFormValues } from "@/lib/trip-form-state";
-import { formatTripDates, isCalendarDay } from "@/lib/trip-dates";
+import { formatTripDates, isCalendarDay, isTripOverAt } from "@/lib/trip-dates";
+import { validateLastDay } from "@/lib/trip-input";
 import { CURRENCIES, TIME_ZONES, TIME_ZONE_GROUPS } from "@/lib/trip-options";
 import { SelectBox } from "@/components/form-fields";
+import { InfoNote } from "@/components/info-note";
 import { RouteLine } from "@/components/route-line";
 import {
   errorClass,
@@ -84,6 +87,18 @@ export function TripForm(props: TripFormProps) {
   const showRoute = isCalendarDay(start) && isCalendarDay(end) && end >= start;
   const route = showRoute ? formatTripDates(start, end) : null;
 
+  // Read from the boxes themselves, so the line can't disagree with what will be sent.
+  const endBox = useRef<HTMLInputElement>(null);
+  const zoneBox = useRef<HTMLSelectElement>(null);
+  const [pastLastDay, setPastLastDay] = useState(false);
+  function checkLastDay() {
+    const endDate = endBox.current?.value ?? "";
+    const timeZone = zoneBox.current?.value ?? "";
+    setPastLastDay(validateLastDay(endDate).ok && isTripOverAt({ endDate, timeZone }, new Date()));
+  }
+  // Also when a kept page returns, and after the form is reset by a refused save.
+  useLayoutEffect(checkLastDay, [state]);
+
   return (
     <form action={formAction} className="grid gap-6" noValidate>
       {props.mode === "edit" ? (
@@ -137,11 +152,15 @@ export function TripForm(props: TripFormProps) {
 
           <Field id="endDate" label="Back" error={errors.endDate}>
             <input
+              ref={endBox}
               id="endDate"
               name="endDate"
               type="date"
               defaultValue={values.endDate}
-              onChange={(event) => setEnd(event.target.value)}
+              onChange={(event) => {
+                setEnd(event.target.value);
+                checkLastDay();
+              }}
               aria-invalid={errors.endDate ? true : undefined}
               aria-describedby={describedBy("endDate", errors.endDate)}
               className={`${inputClass} min-w-0`}
@@ -154,6 +173,16 @@ export function TripForm(props: TripFormProps) {
             <RouteLine start={route.start} end={route.end} />
           </div>
         ) : null}
+
+        {/* Stays on the page while empty, so screen readers hear the line arrive. */}
+        <div role="status" className="empty:sr-only">
+          {pastLastDay ? (
+            <InfoNote icon={LockSimple}>
+              That day has passed, so the trip will count as over. People can add costs, but nobody can
+              change the plan.
+            </InfoNote>
+          ) : null}
+        </div>
       </Group>
 
       <Group title="Details">
@@ -165,9 +194,11 @@ export function TripForm(props: TripFormProps) {
         >
           <SelectBox>
             <select
+              ref={zoneBox}
               id="timeZone"
               name="timeZone"
               defaultValue={values.timeZone}
+              onChange={checkLastDay}
               aria-invalid={errors.timeZone ? true : undefined}
               aria-describedby={describedBy("timeZone", errors.timeZone, "help")}
               className={selectClass}
