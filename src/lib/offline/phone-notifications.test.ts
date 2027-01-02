@@ -39,6 +39,7 @@ async function mayasPhone() {
     unsubscribeCalls: 0,
     asked: [] as string[],
     forgotten: [] as unknown[], // the addresses Sidequest was asked to forget
+    registered: [] as unknown[], // the phones Sidequest was asked to save
     answer: signedOut as Answer,
     forget: (async () => new Response(null, { status: 204 })) as Answer,
   };
@@ -50,8 +51,17 @@ async function mayasPhone() {
       if (done) phone.subscribed = false;
       return done;
     },
+    toJSON: () => ({ endpoint: ADDRESS, keys: { p256dh: "mayas-key", auth: "mayas-auth" } }),
   };
-  const registration = { pushManager: { getSubscription: async () => (phone.subscribed ? subscription : null) } };
+  const registration = {
+    pushManager: {
+      getSubscription: async () => (phone.subscribed ? subscription : null),
+      subscribe: async () => {
+        phone.subscribed = true;
+        return subscription;
+      },
+    },
+  };
 
   async function fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     const path = new URL(String(input), "http://localhost").pathname;
@@ -60,6 +70,10 @@ async function mayasPhone() {
     if (path === "/profile/phone" && init?.method === "DELETE") {
       phone.forgotten.push(JSON.parse(String(init.body)));
       return phone.forget();
+    }
+    if (path === "/profile/phone" && init?.method === "POST") {
+      phone.registered.push(JSON.parse(String(init.body)));
+      return new Response(null, { status: 204 });
     }
     return new Response("Not found", { status: 404 });
   }
@@ -206,6 +220,32 @@ describe("a browser tab with nothing saved", () => {
     await phone.withStore((store) => store.clearNotifyOwner("maya"));
     await phone.visit(false, { start: true });
     expect(phone.asked).toEqual(["/saved-trips"]);
+  });
+});
+
+// The other tests write the owner themselves. Here turning on does, as on the Profile page.
+describe("a phone where Maya just turned notifications on", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  });
+
+  it("cancels them in a tab once nobody is signed in", async () => {
+    await phone.withStore((store) => store.clearNotifyOwner("maya"));
+    phone.subscribed = false;
+    vi.stubGlobal("navigator", { serviceWorker: { ready: Promise.resolve(phone.registration) } });
+    const { createPhoneNotifications } = await import("./phone-notifications");
+    await createPhoneNotifications({
+      store: phone.open,
+      registration: async () => phone.registration,
+      fetch: phone.fetch,
+    } as never).turnOn("maya", "BAAA");
+    expect(phone.registered).toEqual([{ address: ADDRESS, p256dh: "mayas-key", auth: "mayas-auth" }]);
+    expect(phone.subscribed).toBe(true);
+
+    await phone.visit(false);
+    expect(phone.subscribed).toBe(false);
+    expect(await phone.owner()).toBeNull();
   });
 });
 
