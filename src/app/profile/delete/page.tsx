@@ -84,7 +84,7 @@ function Confirm({ check }: { check: DeletionCheck }) {
         <CheckCircle size={22} weight="bold" aria-hidden="true" className="mt-px shrink-0 text-blue-text" />
         <span>
           Costs and payments stay in your trips under &quot;Former member&quot;, so everyone&apos;s balances
-          still add up.
+          still add up. Ideas, votes, schedule items and bookings you added stay too.
         </span>
       </p>
       {check.owing.map((trip) => (

@@ -186,6 +186,7 @@ export function CostForm(props: CostFormProps) {
   const [charged, setCharged] = useState(values.charged);
   const [open, setOpen] = useState(values.split === "items");
   const [own, setOwn] = useState(values.own);
+  const [shrinking, setShrinking] = useState(false);
   // When the server sends back new state (a newer copy after "Someone just changed this
   // cost"), these follow it, like the uncontrolled boxes do through the form's key.
   const [shown, setShown] = useState(state);
@@ -240,7 +241,7 @@ export function CostForm(props: CostFormProps) {
           <CostReviewView review={state.review} />
 
           <div className="grid gap-3">
-            <button type="submit" disabled={pending} className={`${primaryButton} w-full`}>
+            <button type="submit" disabled={pending || shrinking} className={`${primaryButton} w-full`}>
               {pending ? "Saving…" : props.mode === "new" ? "Save cost" : "Save changes"}
             </button>
             <button type="button" onClick={closeSheet} className={`${quietButton} w-full`}>
@@ -562,13 +563,14 @@ export function CostForm(props: CostFormProps) {
           addLabel="Add a receipt photo"
           help="Everyone in this trip can see it."
           previewAlt="Receipt photo"
+          onBusy={setShrinking}
         />
       </div>
       <p role="alert" className={`${errorClass} empty:hidden`}>
         {errors.form}
       </p>
       {/* Off while the review is up: its form has the id then, and this must never save it. */}
-      <button type="submit" form={FORM_ID} disabled={pending || reviewing} className={`${primaryButton} w-full`}>
+      <button type="submit" form={FORM_ID} disabled={pending || reviewing || shrinking} className={`${primaryButton} w-full`}>
         {pending && !reviewing ? "Checking…" : "Review"}
       </button>
       {reviewForm}

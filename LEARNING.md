@@ -1456,3 +1456,45 @@ after your OK, once no other check is using it. Vercel's own login shows first.
 
 Also check that the date at the bottom of the page is the day you merge. After the merge, do the same on
 the live site: open `/privacy` signed out, then signed in, and tap those two links.
+
+## Chapter 30: Checking your own app
+
+### The problem
+
+You know your app too well. You tap the buttons you built, as yourself, in the order you meant them to be
+tapped. A check is the opposite: you set out to do what you never meant anyone to do.
+
+### Be every kind of person
+
+As the owner of a trip, almost everything should work, so it tells you little. The useful questions are
+about other people: a stranger, a member, someone who left, someone who was removed, someone from another
+trip. For each page and each button, you ask what that person should get, and then try it. Hiding a button
+isn't enough, because a request can be made by hand.
+
+### Why "no" should look like "doesn't exist"
+
+If a stranger asks for a trip and is told "you're not allowed", they have learned that the trip is real.
+If the answer is the same "not found" as for a made-up address, they learn nothing.
+
+### Every sentence needs a proof
+
+A privacy page is a list of promises. Code changes and the words stay behind, so read the page one sentence
+at a time and point to what makes each one true: a piece of code, a test, or the other company's own page.
+
+### Why the plan comes before the leak
+
+When something leaks you are worried, rushed and on a deadline. That is a bad moment to find out where a
+setting lives or who has to be told. A one-page plan, written on a calm day and printed, turns it into
+steps you can follow.
+
+### What changing a key means
+
+A key is a secret that opens something, such as the database or the image store. If someone else may have
+it, you can't take it back. You make a new one, put it where the app reads it, restart the app and switch
+the old one off. It can have side effects: a new sign-in secret signs everyone out.
+
+### Your action items
+
+- Read the leak plan.
+- Keep a printed copy off this PC.
+- Know where each key is changed. The plan lists them.

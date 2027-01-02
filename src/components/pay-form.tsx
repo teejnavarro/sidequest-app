@@ -62,6 +62,7 @@ export function PayForm({
   const [amount, setAmount] = useState(state.values.amount);
   const [method, setMethod] = useState(state.values.method);
   const [receiptSrc, setReceiptSrc] = useState<string | null>(null);
+  const [shrinking, setShrinking] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [clientErrors, setClientErrors] = useState<PayFormState["errors"] | null>(null);
   // When the server answers (its errors), the review closes and its errors replace ours.
@@ -75,6 +76,8 @@ export function PayForm({
   const decimals = minorDigits(currency) > 0;
 
   function goReview() {
+    // Enter in the amount box comes here too: it waits for the small picture, like the button.
+    if (shrinking) return;
     const result = validatePaymentRecord(
       { amount, method },
       { currency, maxAmount, payerName, receiverName, payerIsYou, receiverIsYou },
@@ -154,11 +157,12 @@ export function PayForm({
             help={`Only you and ${otherName} can see it.`}
             previewAlt="Your receipt"
             onPreview={setReceiptSrc}
+            onBusy={setShrinking}
           />
           {errors.receipt ? <span className={errorClass}>{errors.receipt}</span> : null}
         </div>
 
-        <button type="button" onClick={goReview} className={`${primaryButton} w-full`}>
+        <button type="button" onClick={goReview} disabled={shrinking} className={`${primaryButton} w-full`}>
           Review
         </button>
         <p role="alert" className={`${errorClass} empty:hidden`}>

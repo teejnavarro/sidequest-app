@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   neon: vi.fn<(address: string) => string>(() => "client"),
-  drizzle: vi.fn(),
+  drizzle: vi.fn(() => ({ _: { session: {} } })),
 }));
 
 vi.mock("server-only", () => ({}));

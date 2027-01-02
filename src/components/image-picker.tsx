@@ -3,13 +3,14 @@
 import { useRef, useState } from "react";
 import { Camera, Image as ImageIcon, QrCode } from "@phosphor-icons/react/dist/ssr";
 import { ImageReadError, shrinkImage } from "@/lib/image-shrink";
+import { pictureSlot } from "@/lib/picture-slot";
 import { errorClass, focusRing, helpClass, smallQuietButton } from "@/components/ui";
 
 const icons = { qr: QrCode, image: ImageIcon, camera: Camera };
 const READ_FAILED = "Couldn't read that image. Try a screenshot instead.";
 
 // Picks one picture, shrinks it on the phone and puts the small JPEG back into the file box, so
-// the form posts the small file. With a saved picture it shows a preview with Change and Remove;
+// the form posts the small file. `onBusy` tells the form to wait while that happens. With a saved picture it shows a preview with Change and Remove;
 // `actionName` then posts keep, replace or remove so the server knows which one it was.
 // `onPreview` tells the form what is showing (for a review step). `form` ties both inputs to a
 // form elsewhere on the page (by its id), so the picker can stay mounted while forms swap.
@@ -22,6 +23,7 @@ export function ImagePicker({
   help,
   previewAlt,
   onPreview,
+  onBusy,
   form,
 }: {
   name: string;
@@ -32,9 +34,11 @@ export function ImagePicker({
   help?: string;
   previewAlt: string;
   onPreview?: (src: string | null) => void;
+  onBusy?: (busy: boolean) => void;
   form?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const slot = useRef<ReturnType<typeof pictureSlot>>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,29 +54,41 @@ export function ImagePicker({
     onPreview?.(next ?? (nextRemoved ? null : savedSrc));
   }
 
+  function fileSlot() {
+    slot.current ??= pictureSlot(shrinkImage, (file) => {
+      if (!input.current) return;
+      const transfer = new DataTransfer();
+      if (file) transfer.items.add(file);
+      input.current.files = transfer.files;
+    });
+    return slot.current;
+  }
+
+  function changeBusy(next: boolean) {
+    setBusy(next);
+    onBusy?.(next);
+  }
+
   async function onPick(event: React.ChangeEvent<HTMLInputElement>) {
-    const box = event.currentTarget;
-    const file = box.files?.[0];
+    const file = event.currentTarget.files?.[0];
     if (!file) return;
-    setBusy(true);
+    changeBusy(true);
     setError(null);
     try {
-      const small = await shrinkImage(file);
-      const transfer = new DataTransfer();
-      transfer.items.add(small);
-      box.files = transfer.files;
+      const small = await fileSlot().pick(file);
+      // A later pick or Remove has taken over: the preview and the busy state are theirs.
+      if (!small) return;
       show(URL.createObjectURL(small), false);
     } catch (problem) {
-      box.value = "";
       if (!(problem instanceof ImageReadError)) console.error("image-shrink-failed");
       setError(READ_FAILED);
-    } finally {
-      setBusy(false);
     }
+    changeBusy(false);
   }
 
   function remove() {
-    if (input.current) input.current.value = "";
+    fileSlot().clear();
+    changeBusy(false);
     setError(null);
     show(null, savedSrc !== null);
   }

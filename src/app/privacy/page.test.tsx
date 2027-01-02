@@ -56,6 +56,7 @@ const contact = ["mailto:sidequestapprho@gmail.com", "sidequestapprho@gmail.com"
 const cardsWithoutLinks = [
   "The short version",
   "What we keep",
+  "Why we keep it",
   "What we never ask for",
   "Who sees it",
   "What Sidequest's maker can see",
@@ -122,7 +123,7 @@ describe("PrivacyPage", () => {
     const words = text(html);
     // One sentence from each card that has links.
     for (const sentence of [
-      "What you add to trips: ideas, votes, the schedule, bookings, costs and payments.",
+      "What you add to trips: trip names, places and dates, the names of people you add, ideas, votes, the schedule, bookings, costs and payments.",
       "Your email: nobody in your trips. We use it to sign you in.",
       "Trips stay until the trip's owner deletes them.",
       "Signing in again later starts a new, empty account.",
