@@ -19,6 +19,12 @@ const SAMSUNG = `${ANDROID} SamsungBrowser/29.0 ${CHROME} Mobile Safari/537.36`;
 const IPHONE_SAFARI = `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`;
 const MESSENGER_ANDROID = `${ANDROID_IN_APP} [FB_IAB/Orca-Android;FBAV/540.0.0.1;]`;
 const MESSENGER_IPHONE = `${IPHONE} Mobile/15E148 [FBAN/MessengerForiOS;FBAV/540.0.0.1;FBDV/iPhone16,2]`;
+const FACEBOOK_ANDROID = `${ANDROID_IN_APP} [FB_IAB/FB4A;FBAV/540.0.0.1;]`;
+const FACEBOOK_IPHONE = `${IPHONE} Mobile/15E148 [FBAN/FBIOS;FBAV/540.0.0.1;FBDV/iPhone16,2]`;
+const INSTAGRAM_ANDROID = `${ANDROID_IN_APP} Instagram 400.0.0.1 Android`;
+const INSTAGRAM_IPHONE = `${IPHONE} Mobile/15E148 Instagram 400.0.0.1 (iPhone16,2; iOS 18_5)`;
+const VIBER_ANDROID = `${ANDROID_IN_APP} Viber/25.0.0`;
+const VIBER_IPHONE = `${IPHONE} Mobile/15E148 Viber/25.0.0`;
 
 const offered = true;
 
@@ -41,14 +47,20 @@ describe("installWay", () => {
 
     ["Messenger on Android", MESSENGER_ANDROID, false, "chat"],
     ["Messenger on Android with an offer", MESSENGER_ANDROID, offered, "chat"],
-    ["Facebook on Android", `${ANDROID_IN_APP} [FB_IAB/FB4A;FBAV/540.0.0.1;]`, false, "chat"],
-    ["Instagram on Android", `${ANDROID_IN_APP} Instagram 400.0.0.1 Android`, false, "chat"],
-    ["Viber on Android", `${ANDROID_IN_APP} Viber/25.0.0`, false, "chat"],
+    ["Facebook on Android", FACEBOOK_ANDROID, false, "chat"],
+    ["Facebook on Android with an offer", FACEBOOK_ANDROID, offered, "chat"],
+    ["Instagram on Android", INSTAGRAM_ANDROID, false, "chat"],
+    ["Instagram on Android with an offer", INSTAGRAM_ANDROID, offered, "chat"],
+    ["Viber on Android", VIBER_ANDROID, false, "chat"],
+    ["Viber on Android with an offer", VIBER_ANDROID, offered, "chat"],
     ["Messenger on iPhone", MESSENGER_IPHONE, false, "chat"],
     ["Messenger on iPhone with an offer", MESSENGER_IPHONE, offered, "chat"],
-    ["Facebook on iPhone", `${IPHONE} Mobile/15E148 [FBAN/FBIOS;FBAV/540.0.0.1;FBDV/iPhone16,2]`, false, "chat"],
-    ["Instagram on iPhone", `${IPHONE} Mobile/15E148 Instagram 400.0.0.1 (iPhone16,2; iOS 18_5)`, false, "chat"],
-    ["Viber on iPhone", `${IPHONE} Mobile/15E148 Viber/25.0.0`, false, "chat"],
+    ["Facebook on iPhone", FACEBOOK_IPHONE, false, "chat"],
+    ["Facebook on iPhone with an offer", FACEBOOK_IPHONE, offered, "chat"],
+    ["Instagram on iPhone", INSTAGRAM_IPHONE, false, "chat"],
+    ["Instagram on iPhone with an offer", INSTAGRAM_IPHONE, offered, "chat"],
+    ["Viber on iPhone", VIBER_IPHONE, false, "chat"],
+    ["Viber on iPhone with an offer", VIBER_IPHONE, offered, "chat"],
 
     ["Windows Chrome with an offer", `Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${WEBKIT} ${CHROME} Safari/537.36`, offered, null],
     ["Mac Chrome with an offer", `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${WEBKIT} ${CHROME} Safari/537.36`, offered, null],
