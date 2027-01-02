@@ -672,6 +672,17 @@ The CSV is built on the server, only for members. It starts with an invisible ma
 shows "Bún Chả" correctly. A description that starts with = + - or @ gets an apostrophe in front, so
 Excel never runs it as a formula.
 
+### Who decides how many decimals a currency has
+
+Phones and browsers carry their own table of currencies, and the app usually asks it how many
+decimals to use. The official standard gives the Cambodian riel, Lao kip and Myanmar kyat two
+decimals, but nobody pays in those small units, and the tables on different devices disagree.
+
+That matters because the app stores money as a count of the smallest unit. If the phone counted in
+whole riel and the server in hundredths, 35,000 riel could be read as 100 times too much or too
+little. So the app decides for these three itself, and gives them no decimals, as it already did for
+the Indonesian rupiah.
+
 ## Chapter 15: Paying each other back, privately
 
 ### The problem
