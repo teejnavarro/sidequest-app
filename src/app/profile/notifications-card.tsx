@@ -8,7 +8,7 @@ import { NotificationsSwitches } from "./notifications-switches";
 export async function NotificationsCard({ userId }: { userId: string }) {
   const [settings, trips] = await Promise.all([getNotifySettings(userId), listTripMutes(userId)]);
   return (
-    <section id="notifications" className={`${cardClass} gap-3 px-5 py-4`} aria-label="Notifications">
+    <section id="notifications" className={`${cardClass} scroll-mt-4 gap-3 px-5 py-4`} aria-label="Notifications">
       <div className="grid gap-1">
         <h2 className="text-[19px]">Notifications</h2>
         <p className={helpClass}>

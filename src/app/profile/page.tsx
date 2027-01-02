@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChatCircleText, Compass, ShieldCheck, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { Face } from "@/components/face";
+import { ScrollToHash } from "@/components/scroll-to-hash";
 import { SignOutForm } from "@/components/sign-out-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, focusRing, quietButton, screenClass, skeleton } from "@/components/ui";
@@ -55,6 +56,7 @@ async function ProfileContent() {
           Delete my account
         </Link>
       </div>
+      <ScrollToHash />
     </>
   );
 }
