@@ -10,7 +10,7 @@ import { cardClass, screenClass, skeleton } from "@/components/ui";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { deviceLabel } from "@/lib/device-label";
 import { listMyFeedback } from "@/lib/feedback";
-import { FEEDBACK_KINDS, readScreen } from "@/lib/feedback-input";
+import { kindLabel, readScreen } from "@/lib/feedback-input";
 
 type Props = { searchParams: Promise<{ from?: string | string[] }> };
 
@@ -29,7 +29,7 @@ async function FeedbackContent({ searchParams }: Props) {
               <li key={item.id} className="grid min-w-0 gap-1.5 py-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[13px] text-muted">
-                    {FEEDBACK_KINDS.find((entry) => entry.value === item.kind)!.label} ·{" "}
+                    {kindLabel(item.kind)} ·{" "}
                     <FeedbackDate at={item.createdAt} />
                   </span>
                   <FeedbackStatusTag status={item.status} />

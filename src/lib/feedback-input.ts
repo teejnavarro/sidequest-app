@@ -28,6 +28,8 @@ export type FeedbackScreen = (typeof FEEDBACK_SCREENS)[number]["value"];
 const MESSAGE_MAX = 1000;
 const REPLY_MAX = 500;
 
+export const kindLabel = (kind: FeedbackKind) => FEEDBACK_KINDS.find((item) => item.value === kind)!.label;
+
 function valueIn<V extends string>(list: readonly { value: V }[], value: unknown): V | null {
   return list.find((item) => item.value === value)?.value ?? null;
 }
