@@ -95,8 +95,11 @@ export default function PrivacyPage() {
         </Section>
         <Section title="What we keep">
           <ul className={listClass}>
-            <li>From Google: your name, email and photo.</li>
-            <li>What you add to trips: ideas, votes, the schedule, bookings, costs and payments.</li>
+            <li>From Google: your name, email, photo and Google&apos;s ID number for your account.</li>
+            <li>
+              What you add to trips: trip names, places and dates, the names of people you add, ideas, votes, the schedule,
+              bookings, costs and payments.
+            </li>
             <li>Payment details, QR images and receipts you add.</li>
             <li>Feedback you send, with the screen you were on and your phone and browser type.</li>
             <li>If you turn on notifications: an address your phone gives us so they can reach it.</li>
@@ -110,6 +113,18 @@ export default function PrivacyPage() {
               See the feedback you sent
             </CardLink>
           </CardLinks>
+        </Section>
+        <Section title="Why we keep it">
+          <p>
+            We use these only to run Sidequest: to sign you in, to show your trips to the people in them, to help you pay
+            each other back, to send the notifications you turn on, and to fix what you report. We do this because you
+            asked us to by using Sidequest. Names of people added to a trip are kept so the group can split costs.
+          </p>
+          <p>
+            Added by a friend but never signed in? The people in that trip can see your name, and so can anyone who has
+            its invite link and signs in, and the person who runs Sidequest. Write to us and we&apos;ll change or remove
+            it.
+          </p>
         </Section>
         <Section title="What we never ask for">
           <ul className={listClass}>
@@ -143,8 +158,8 @@ export default function PrivacyPage() {
         </Section>
         <Section title="What Sidequest's maker can see">
           <p>
-            One person runs Sidequest. To fix problems, they can open the database, so they could see trips, costs and
-            photos there.
+            One person runs Sidequest. To fix problems, they can open the database and the image store, so they could
+            see names, email addresses, trips, costs, photos and feedback there.
           </p>
           <p>
             Payment details and QR images are locked with a separate key, so they can&apos;t be read just by opening
@@ -155,18 +170,24 @@ export default function PrivacyPage() {
         </Section>
         <Section title="What's saved on phones">
           <ul className={listClass}>
-            <li>If you get the app, your current and upcoming trips are saved on your phone so they open with no signal.</li>
+            <li>
+              If you get the app, the current and upcoming trips you open in it are saved on your phone so they open with
+              no signal.
+            </li>
             <li>Your friends&apos; phones save your payment details the same way.</li>
             <li>
-              Those details are hidden on a phone that has had no internet for 7 days. Once it&apos;s back online, trips
-              that person has left are erased.
+              Those details are hidden on a phone that has had no internet for 7 days. Trips a person has left are erased
+              the next time they open Sidequest with internet.
             </li>
             <li>Signing out erases everything saved on that phone.</li>
           </ul>
         </Section>
         <Section title="Companies that help run it">
           <ul className={listClass}>
-            <li>Vercel runs the website and stores images. Its visit logs can include your internet address.</li>
+            <li>
+              Vercel runs the website and stores images. Its visit logs can include your internet address and the page
+              address you opened.
+            </li>
             <li>Neon stores the database.</li>
             <li>
               Google signs you in and shows the small maps. When a map loads, Google sees the place and your internet
@@ -178,8 +199,9 @@ export default function PrivacyPage() {
         </Section>
         <Section title="How long we keep it">
           <ul className={listClass}>
-            <li>Trips stay until the trip&apos;s owner deletes them.</li>
+            <li>Trips stay until the trip&apos;s owner deletes them. A trip only you are in is deleted with your account.</li>
             <li>Your own details stay until you change them or delete your account.</li>
+            <li>After something is deleted, our database company can still restore it for a limited time.</li>
           </ul>
           <CardLinks>
             <CardLink href="/trips" icon={SuitcaseRolling}>
@@ -194,7 +216,8 @@ export default function PrivacyPage() {
           <p>
             Go to Profile, then Delete my account. Your name, email, photo, payment details, feedback and your
             receipts are deleted. Costs and payments you were part of stay in the trip as &quot;Former member&quot;, so
-            your friends&apos; balances still add up.
+            your friends&apos; balances still add up. Ideas, votes, schedule items and bookings you added stay in those
+            trips too.
           </p>
           <p>Signing in again later starts a new, empty account.</p>
           <CardLinks>
@@ -203,8 +226,10 @@ export default function PrivacyPage() {
             </CardLink>
           </CardLinks>
         </Section>
+        <p className="text-[13px] text-muted">Sidequest is for people 18 and older.</p>
         <p className="text-[13px] text-muted">
-          Want to see, correct or delete your data, or have a question? Write to{" "}
+          Want to see, correct, delete or get a copy of your data, object to how it is used, or have a question? Write
+          to{" "}
           <a
             href="mailto:sidequestapprho@gmail.com"
             className="font-bold text-blue-text underline underline-offset-2"
@@ -213,7 +238,7 @@ export default function PrivacyPage() {
           </a>
           . You can also take a complaint to the National Privacy Commission.
         </p>
-        <p className="text-[13px] text-muted">Updated 2 January 2027.</p>
+        <p className="text-[13px] text-muted">Updated 3 January 2027.</p>
       </main>
     </>
   );
