@@ -27,7 +27,7 @@ trip in May 2027.
 ## Next steps
 - [x] Run `/pm` to turn the brief into a backlog by stage, with a cut list
 - [x] `/architect Work on SQ-001` (tech stack and first live page)
-- [ ] Stage 1 built in bundles, between 18 December 2026 and mid-January 2027 (still open: the similar-idea hint, PR #32)
+- [x] Stage 1 built in bundles (the last one, the similar-idea hint, merged on 2026-12-31 as PR #32)
 - [x] Early friend test (closed by the owner on 2026-12-27)
 - [ ] Group trial: the whole group plans the Ho Chi Minh City trip in the app, by the end of February 2027
 - [ ] Stage 2 before the change freeze
@@ -117,3 +117,13 @@ trip in May 2027.
 - 2026-12-22 - SQ-038 merged as PR #28 (shorten a long flight description when logging it as a cost).
 - 2026-12-22 - PR #29 merged: light and dark theme picker, smoother transitions, hold to delete, search on Ideas, dragging schedule items to another day, and Google Maps links with a small map on stays and ideas. Deleting a booking now also moves the cost logged from it to the trash. No database change.
 - 2026-12-27 - PR #30 merged: form boxes keep their place and size when an error shows, and Log a cost no longer scrolls sideways on narrow phones. No database change.
+- 2026-12-27 - SQ-039 merged as PR #31: the balance on My trips now counts paybacks, like the Balances page. No database change.
+- 2026-12-28 - PR #33 merged: the brief now has the amendment of 2026-12-27. Docs only.
+- 2026-12-29 - SQ-043 merged as PR #34 and checked by the owner: new icon, name lockup and app manifest. No database change.
+- 2026-12-29 - PR #35 merged: the README is now a portfolio page, and the project diary moved to this file. Docs only.
+- 2026-12-30 - SQ-044 merged as PR #37 and checked by the owner: the app keeps less sign-in data and sends safer headers. The unused sign-in fields already stored on the live site were emptied with the owner's OK. No migration.
+- 2026-12-31 - SQ-045 merged as PR #36 and checked by the owner: saved payment details are stored locked, with a key kept outside the database (`PAYMENT_KEYS`). The details already saved on the live site were locked with the owner's OK. Never roll the live site back to before this release, or it can't read them. No migration.
+- 2026-12-31 - PR #32 merged and checked by the owner: similar ideas show while adding one. No database change.
+- 2027-01-02 - SQ-054 merged as PR #38: from the day after its last day, a trip's plan and details can't be changed; costs, payments and people stay open, and only the owner can move the last day. Merged at the owner's request without the staging phone check. No database change.
+- 2027-01-02 - SQ-053 merged as PR #39: 13 more currencies, for trips and single costs. Merged at the owner's request without the staging phone check. No database change.
+- 2027-01-02 - SQ-055 merged as PR #40: the trip form says so when the chosen last day has already passed. Merged at the owner's request without the staging phone check. No database change.

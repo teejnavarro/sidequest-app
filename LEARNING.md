@@ -672,6 +672,17 @@ The CSV is built on the server, only for members. It starts with an invisible ma
 shows "Bún Chả" correctly. A description that starts with = + - or @ gets an apostrophe in front, so
 Excel never runs it as a formula.
 
+### Who decides how many decimals a currency has
+
+Phones and browsers carry their own table of currencies, and the app usually asks it how many
+decimals to use. The official standard gives the Cambodian riel, Lao kip and Myanmar kyat two
+decimals, but nobody pays in those small units, and the tables on different devices disagree.
+
+That matters because the app stores money as a count of the smallest unit. If the phone counted in
+whole riel and the server in hundredths, 35,000 riel could be read as 100 times too much or too
+little. So the app decides for these three itself, and gives them no decimals, as it already did for
+the Indonesian rupiah.
+
 ## Chapter 15: Paying each other back, privately
 
 ### The problem
@@ -1190,6 +1201,55 @@ details can't be opened again and everyone types theirs in once more.
   Production only.
 - After the merge, open one of your own payment details on the live site and tap "Save details".
 - Never paste a key in a chat.
+
+## Chapter 25: Closing a trip
+
+### The problem
+
+After a trip, the plan is history. Nobody should be able to move a dinner or delete a booking by accident
+weeks later, while the costs still need settling. So from the day after the last day, the plan and the
+trip's details can be read but not changed. Costs, payments and people work as before.
+
+### Hiding a button is not protection
+
+The finished trip has no "Add" or "Edit" buttons. That is only politeness. A page left open on someone's
+phone still has its old buttons, and anyone can send the same request without using the page at all. So the
+server refuses the change itself. The screens just stop offering what would be refused.
+
+### The rule sits in the same statement as the save
+
+The app could first ask "is the trip over?" and then save. But the answer can change between the two, for
+example at midnight. Instead every save says in one statement: change this, only if you are in the trip and
+the trip is not over. The database checks and writes together, and if the rule fails, nothing is written.
+Only then does the app ask why, so it can say "This trip is over". Someone who isn't in the trip is never
+told that.
+
+### Today depends on where you are
+
+On Wednesday morning in Manila, it is still Tuesday in Los Angeles. A trip ends when the day after its last
+day begins in the trip's own time zone, not in yours and not the server's. That is why each trip stores a
+time zone. The same rule is written twice, once for the screens and once for the database, and a test
+checks that both agree one second before midnight and at midnight, for every zone in the list.
+
+### A way back
+
+A wrong end date, or a trip that ran longer, would lock the plan for good. So the owner can move the last
+day, and only later. Move it to today or later and everyone can change the plan again.
+
+### A warning is not a lock
+
+New trip and Edit trip now say so when the last day you pick has already passed in the trip's time zone, so
+nobody closes a trip without knowing. Your phone works the line out as you pick. That is quick, but it is
+only a hint, because a phone's clock can be wrong. It never stops the save, and the server still decides
+with its own clock whether the trip is over.
+
+### Your action items
+
+- Before the merge, on the staging site: open a trip that is over, look at all four tabs and Trip settings,
+  move the last day to today, add an idea, then set the last day back to yesterday on Edit trip.
+- After the merge, open a finished trip on the live site, see the note, and add one cost to it.
+- On the staging site: on New trip pick yesterday as the last day, see the line, then pick a later day and
+  see it go.
 
 ## Chapter 26: Opening your trip with no internet
 

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { getIdeaForMember } from "@/lib/ideas";
 import { TaskBand, TaskBandLoading } from "@/components/task-band";
 import { cardClass, primaryButton, screenClass, skeleton } from "@/components/ui";
@@ -21,7 +22,9 @@ async function DeleteIdeaContent({ params }: { params: Params }) {
     getTripForMember(tripId, user.id),
     getIdeaForMember(tripId, ideaId, user.id),
   ]);
-  if (!trip || !idea || !idea.canChange) notFound();
+  if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/ideas`);
+  if (!idea || !idea.canChange) notFound();
 
   return (
     <>

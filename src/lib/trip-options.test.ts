@@ -64,9 +64,24 @@ describe("currency list", () => {
     expect(CURRENCIES.find((c) => c.value === "AED")?.label).toBe("UAE dirham (AED)");
   });
 
-  it("keeps the saved values unchanged", () => {
-    expect(CURRENCIES.map((c) => c.value)).toEqual([
+  it("keeps the first 17 saved values in order, then the 13 added later with their names", () => {
+    expect(CURRENCIES.slice(0, 17).map((c) => c.value)).toEqual([
       "PHP", "VND", "THB", "SGD", "MYR", "IDR", "JPY", "KRW", "TWD", "HKD", "CNY", "AUD", "NZD", "USD", "EUR", "GBP", "AED",
+    ]);
+    expect(CURRENCIES.slice(17)).toEqual([
+      { value: "KHR", label: "Cambodian riel (៛)" },
+      { value: "LAK", label: "Lao kip (₭)" },
+      { value: "MMK", label: "Myanmar kyat (K)" },
+      { value: "BND", label: "Brunei dollar (B$)" },
+      { value: "MOP", label: "Macanese pataca (MOP)" },
+      { value: "INR", label: "Indian rupee (₹)" },
+      { value: "NPR", label: "Nepalese rupee (Rs)" },
+      { value: "LKR", label: "Sri Lankan rupee (Rs)" },
+      { value: "MVR", label: "Maldivian rufiyaa (MVR)" },
+      { value: "QAR", label: "Qatari riyal (QAR)" },
+      { value: "SAR", label: "Saudi riyal (SAR)" },
+      { value: "TRY", label: "Turkish lira (₺)" },
+      { value: "CAD", label: "Canadian dollar (CA$)" },
     ]);
   });
 });

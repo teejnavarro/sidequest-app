@@ -7,6 +7,7 @@ Amended again on 2026-11-27 (an optional receipt photo on a cost).
 Amended again on 2026-11-25 (homepage audience).
 Amended again on 2026-12-27 (delete a trip, small maps, an installable app with offline
 viewing and notifications, feedback, stronger privacy, and Stage 2 dates).
+Amended again on 2026-12-27 (a finished trip's plan is view-only).
 This brief is the contract; changes need the owner's approval.
 
 ```
@@ -169,6 +170,9 @@ STAGE 3 — After the trip
                  - Trip Wrapped: a shareable recap when the trip ends (total
                    spent, per person, money by category, most-upvoted idea, who
                    paid the most), shown in the app and saveable as an image
+                 - A finished trip's plan is view-only from the day after its
+                   last day; costs, payments and people stay open. Its owner can
+                   move the last day later.
 
 In scope (Phase 2 / version 2, starts only after the owner gives a separate go-ahead):
                  - /research on fare data sources (free vs paid, which airlines,
@@ -319,8 +323,10 @@ Open questions:  None.
 
 Assumptions:     - Splitting ₱1,000 among 3 leaves one extra centavo; one person
                    absorbs it, as Splitwise does
-                 - Apart from owner powers (remove members, transfer ownership),
-                   every member can edit everything in the trip
+                 - Apart from owner powers (remove members, transfer ownership,
+                   delete the trip, move a finished trip's last day), every
+                   member can edit everything in a trip until it is over; after
+                   that, only costs, payments and people
                  - "Similar ideas" matching catches spelling and accent
                    differences, not completely different descriptions of the
                    same place

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { dayFromToday } from "@/test/days";
 import { validateBookingInput, type BookingInput } from "./booking-input";
 
 // Runs the bookings privacy layer against the real dev database, with made-up people and
@@ -23,10 +24,13 @@ const STRANGER = `${ID_PREFIX}stranger-${RUN}`;
 const LEAVER = `${ID_PREFIX}leaver-${RUN}`;
 const OWNER_TWO = `${ID_PREFIX}owner-two-${RUN}`;
 
+// The trip's four days, counted from today so the trip is never over.
+const [DAY_1, DAY_2, DAY_3, DAY_4] = [10, 11, 12, 13].map(dayFromToday);
+
 const tripInput = {
   name: "Saigon long weekend",
-  startDate: "2027-03-12",
-  endDate: "2027-03-15",
+  startDate: DAY_1,
+  endDate: DAY_4,
   timeZone: "Asia/Ho_Chi_Minh",
   currency: "PHP",
   destination: null,
@@ -44,9 +48,9 @@ const flight = input({
   flightNumber: "5J 5741",
   fromAirport: "MNL",
   toAirport: "SGN",
-  startDay: "2027-03-12",
+  startDay: DAY_1,
   startTime: "08:15",
-  endDay: "2027-03-12",
+  endDay: DAY_1,
   endTime: "09:55",
   reference: "QX7RTA",
   pricePerPerson: "4,800",
@@ -56,9 +60,9 @@ const stay = input({
   kind: "stay",
   name: "Lagoon View Cottages",
   link: "https://maps.app.goo.gl/abc",
-  startDay: "2027-03-12",
+  startDay: DAY_1,
   startTime: "14:00",
-  endDay: "2027-03-15",
+  endDay: DAY_4,
   endTime: "",
 });
 
@@ -153,8 +157,8 @@ describe("bookings privacy layer on the dev database", () => {
       kind: "flight",
       airline: "Cebu Pacific",
       flightNumber: "5J 5741",
-      from: { code: "MNL", label: "MNL", place: "Manila", zone: "Asia/Manila", day: "2027-03-12", time: "08:15" },
-      to: { code: "SGN", label: "SGN", place: "Ho Chi Minh City", zone: "Asia/Ho_Chi_Minh", day: "2027-03-12", time: "09:55" },
+      from: { code: "MNL", label: "MNL", place: "Manila", zone: "Asia/Manila", day: DAY_1, time: "08:15" },
+      to: { code: "SGN", label: "SGN", place: "Ho Chi Minh City", zone: "Asia/Ho_Chi_Minh", day: DAY_1, time: "09:55" },
       durationMinutes: 160,
       reference: "QX7RTA",
       pricePerPerson: 4800,
@@ -171,20 +175,20 @@ describe("bookings privacy layer on the dev database", () => {
       name: "Lagoon View Cottages",
       link: "https://maps.app.goo.gl/abc",
       address: null,
-      checkIn: { day: "2027-03-12", time: "14:00" },
-      checkOut: { day: "2027-03-15", time: null },
+      checkIn: { day: DAY_1, time: "14:00" },
+      checkOut: { day: DAY_4, time: null },
       nights: 3,
       pricePerPerson: null,
       priceCurrency: null,
       updatedBy: "Maya",
     });
 
-    const changed = input({ kind: "stay", name: "Bamboo House", startDay: "2027-03-13", endDay: "2027-03-14", pricePerPerson: "1,200" });
+    const changed = input({ kind: "stay", name: "Bamboo House", startDay: DAY_2, endDay: DAY_3, pricePerPerson: "1,200" });
     await expect(bookings.updateBooking(tripA, id, MEMBER, changed)).resolves.toBe(true);
     expect(await bookings.getBookingForMember(tripA, id, OWNER)).toMatchObject({
       name: "Bamboo House",
       link: null,
-      checkIn: { day: "2027-03-13", time: null },
+      checkIn: { day: DAY_2, time: null },
       nights: 1,
       pricePerPerson: 1200,
       priceCurrency: "PHP",
@@ -207,7 +211,7 @@ describe("bookings privacy layer on the dev database", () => {
   ])("gives %s nothing: no list, no booking, and nothing added, changed or deleted", async (_label, who) => {
     const outsider = who();
     const id = (await bookings.createBooking(tripA, OWNER, stay))!;
-    const sneaky = input({ kind: "stay", name: "Sneaky", startDay: "2027-03-12", endDay: "2027-03-13" });
+    const sneaky = input({ kind: "stay", name: "Sneaky", startDay: DAY_1, endDay: DAY_2 });
 
     await expect(bookings.listBookingsForMember(tripA, outsider)).resolves.toEqual([]);
     await expect(bookings.getBookingForMember(tripA, id, outsider)).resolves.toBeNull();
@@ -262,7 +266,7 @@ describe("bookings privacy layer on the dev database", () => {
           amount: 520000,
           paidBy: payerSpot,
           category: "lodging",
-          spentOn: "2027-03-12",
+          spentOn: DAY_1,
           shares: [{ spotId: payerSpot, amount: 520000, originalAmount: null }],
           money: { kind: "trip" },
         },

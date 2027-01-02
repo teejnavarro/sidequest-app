@@ -1,11 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, lt, ne, not, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
 import { cost, costShare, payment, trip, tripMember } from "@/db/trip-schema";
 import { deleteImages } from "@/lib/blob-store";
-import { isMemberOf } from "@/lib/ideas";
+import { isMemberOf, notOverYet } from "@/lib/ideas";
 import { isInviteCode } from "@/lib/invite-code";
 import type { TripInput } from "@/lib/trip-input";
 import { todayInZone } from "@/lib/trip-dates";
@@ -179,12 +179,14 @@ export async function createTrip(userId: string, input: TripInput): Promise<stri
 // Changes the trip's details. Membership is part of the update's own condition, so a
 // non-member changes nothing. The currency can't change once the trip has costs: that is part
 // of the same condition, and a refused change says "currency-locked" to a member and
-// "not-found" to anyone else. Never touches ownerId.
+// "not-found" to anyone else. A trip that is over, judged by its saved dates and zone (never the
+// submitted ones), changes nothing either and says "over" to a member. Never touches ownerId.
 export async function updateTripForMember(
   tripId: string,
   userId: string,
   input: TripInput,
-): Promise<"ok" | "currency-locked" | "not-found"> {
+  now: Date = new Date(),
+): Promise<"ok" | "over" | "currency-locked" | "not-found"> {
   const updated = await db
     .update(trip)
     .set({
@@ -204,6 +206,7 @@ export async function updateTripForMember(
             .from(tripMember)
             .where(and(eq(tripMember.tripId, trip.id), eq(tripMember.userId, userId), activeSpot)),
         ),
+        notOverYet(trip, now),
         or(
           eq(trip.currency, input.currency),
           notExists(db.select({ one: cost.id }).from(cost).where(eq(cost.tripId, trip.id))),
@@ -213,19 +216,52 @@ export async function updateTripForMember(
     .returning({ id: trip.id });
   if (updated.length > 0) return "ok";
 
-  const locked = await db
-    .select({ id: trip.id })
+  // Why not: one read that only a member gets a row from. "Over" comes before the currency.
+  const [refused] = await db
+    .select({ id: trip.id, over: sql<boolean>`not (${notOverYet(trip, now)})` })
     .from(trip)
     .where(
       and(
         eq(trip.id, tripId),
         isMemberOf(tripId, userId),
-        ne(trip.currency, input.currency),
-        exists(db.select({ one: cost.id }).from(cost).where(eq(cost.tripId, trip.id))),
+        or(
+          not(notOverYet(trip, now)),
+          and(
+            ne(trip.currency, input.currency),
+            exists(db.select({ one: cost.id }).from(cost).where(eq(cost.tripId, trip.id))),
+          ),
+        ),
       ),
     )
     .limit(1);
-  return locked.length > 0 ? "currency-locked" : "not-found";
+  if (!refused) return "not-found";
+  return refused.over ? "over" : "currency-locked";
+}
+
+// Moves the last day of a trip that is over: the one detail that can still change, so a wrong or
+// extended date doesn't lock the plan for good. Only the owner, and only to a later day. Every
+// condition is on the row being saved, so two saves at once can't move the day back. True only
+// when the day moved.
+export async function extendFinishedTrip(
+  tripId: string,
+  ownerId: string,
+  endDate: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const updated = await db
+    .update(trip)
+    .set({ endDate })
+    .where(
+      and(
+        eq(trip.id, tripId),
+        eq(trip.ownerId, ownerId),
+        isMemberOf(tripId, ownerId),
+        not(notOverYet(trip, now)),
+        lt(trip.endDate, endDate),
+      ),
+    )
+    .returning({ id: trip.id });
+  return updated.length > 0;
 }
 
 

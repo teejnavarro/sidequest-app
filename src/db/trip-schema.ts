@@ -301,7 +301,8 @@ export const costShare = pgTable(
 );
 
 // A person's own receiving details (GCash, Maya or a bank account), shown only to people who
-// share a trip with them (see src/lib/payments.ts). The number is stored as digits only.
+// share a trip with them (see src/lib/payments.ts). Bank name, account name and number are
+// stored locked (src/lib/payment-lock.ts).
 // No cascade from user: the account deletion story deletes these rows and their QR files.
 export const paymentAccount = pgTable(
   "payment_account",

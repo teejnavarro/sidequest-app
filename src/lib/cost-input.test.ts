@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { COST_CATEGORIES, costCategoryOf, isCostCategory } from "./cost-options";
 import { splitOwnRule, validateCostInput } from "./cost-input";
 
@@ -270,6 +270,29 @@ describe("validateCostInput", () => {
   it("reports every problem at once, and treats non-text values as empty", () => {
     const errors = errorsFor({ description: 5, amount: null, paidBy: {}, sharedBy: 7, spentOn: [], category: 1 });
     expect(Object.keys(errors).sort()).toEqual(["amount", "description", "paidBy", "sharedBy", "spentOn"]);
+  });
+});
+
+describe("validateCostInput on a riel trip", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("splits into whole riel that add up, even when the browser's own table says two decimals", () => {
+    vi.spyOn(Intl.NumberFormat.prototype, "resolvedOptions").mockReturnValue({
+      maximumFractionDigits: 2,
+    } as Intl.ResolvedNumberFormatOptions);
+    expect(validateCostInput({ ...valid, amount: "35,000" }, { ...context, currency: "KHR" })).toMatchObject({
+      ok: true,
+      value: {
+        amount: 35000,
+        shares: [
+          { spotId: "a", amount: 11667 },
+          { spotId: "b", amount: 11667 },
+          { spotId: "c", amount: 11666 },
+        ],
+      },
+    });
   });
 });
 

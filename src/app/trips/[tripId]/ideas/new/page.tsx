@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { listIdeaNamesForMember } from "@/lib/ideas";
 import { emptyIdeaValues } from "@/lib/idea-form-state";
 import { IdeaForm } from "@/components/idea-form";
@@ -16,6 +17,7 @@ async function AddIdeaContent({ params }: { params: Promise<{ tripId: string }> 
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/ideas`);
   const ideaNames = await listIdeaNamesForMember(trip.id, user.id);
 
   return (

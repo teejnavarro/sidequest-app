@@ -92,6 +92,19 @@ export const CURRENCIES: CurrencyOption[] = [
   { value: "EUR", label: "Euro (€)" },
   { value: "GBP", label: "British pound (£)" },
   { value: "AED", label: "UAE dirham (AED)" },
+  { value: "KHR", label: "Cambodian riel (៛)" },
+  { value: "LAK", label: "Lao kip (₭)" },
+  { value: "MMK", label: "Myanmar kyat (K)" },
+  { value: "BND", label: "Brunei dollar (B$)" },
+  { value: "MOP", label: "Macanese pataca (MOP)" },
+  { value: "INR", label: "Indian rupee (₹)" },
+  { value: "NPR", label: "Nepalese rupee (Rs)" },
+  { value: "LKR", label: "Sri Lankan rupee (Rs)" },
+  { value: "MVR", label: "Maldivian rufiyaa (MVR)" },
+  { value: "QAR", label: "Qatari riyal (QAR)" },
+  { value: "SAR", label: "Saudi riyal (SAR)" },
+  { value: "TRY", label: "Turkish lira (₺)" },
+  { value: "CAD", label: "Canadian dollar (CA$)" },
 ];
 
 export const DEFAULT_CURRENCY = "PHP";
@@ -99,6 +112,14 @@ export const DEFAULT_CURRENCY = "PHP";
 // The label as it appears in the picker, or null for a zone that is not in the list.
 function listLabel(value: string): string | null {
   return TIME_ZONES.find((zone) => zone.value === value)?.label ?? null;
+}
+
+// The label as in the picker, or the raw value when it isn't in the list.
+export function timeZoneFullLabel(value: string): string {
+  return listLabel(value) ?? value;
+}
+export function currencyLabel(value: string): string {
+  return CURRENCIES.find((currency) => currency.value === value)?.label ?? value;
 }
 
 // "Philippines (Manila, Cebu, Davao)" -> "Philippines": just the place name.

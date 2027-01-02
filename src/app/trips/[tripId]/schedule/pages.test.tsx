@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddToSchedulePage from "./add/page";
 import MoveItemPage from "./[itemId]/edit/page";
 import DeleteItemPage from "./[itemId]/delete/page";
@@ -83,10 +83,17 @@ const ideaItem = (extra = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends: these pages are for a running trip.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
   mocks.getTripForMember.mockResolvedValue(trip);
   mocks.getScheduleItemForMember.mockResolvedValue(item());
   mocks.listApprovedUnscheduled.mockResolvedValue(ideas);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe.each([

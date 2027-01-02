@@ -2,14 +2,16 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Plus } from "@phosphor-icons/react/dist/ssr";
+import { Lightbulb, Plus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
 import { hasScheduledIdeas, listIdeasForMember, type IdeaItem } from "@/lib/ideas";
 import { IDEA_TYPES, isIdeaType } from "@/lib/idea-options";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { IdeaCard } from "@/components/idea-card";
 import { IdeaSearch } from "@/components/idea-search";
 import { IdeaTypeIcon } from "@/components/idea-type";
+import { PlanLockedNote } from "@/components/plan-locked-note";
 import {
   cardClass,
   chipClass,
@@ -38,6 +40,7 @@ async function IdeasContent({
   const user = await getCurrentUserForPage();
   const trip = await getTripForMember(tripId, user.id);
   if (!trip) notFound();
+  const locked = isTripOverAt(trip, new Date());
 
   const ideas = await listIdeasForMember(tripId, user.id);
 
@@ -61,9 +64,24 @@ async function IdeasContent({
     </Link>
   );
 
+  // The empty tab of a trip that is over: nothing to add, so it only says why it is empty.
+  const emptyWhenOver = (title: string, text: string) => (
+    <main className={`${screenClass} flex-1`}>
+      <PlanLockedNote />
+      <section className={`${cardClass} justify-items-start gap-3 px-5 py-6`}>
+        <span className="grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text">
+          <Lightbulb size={22} weight="bold" aria-hidden="true" />
+        </span>
+        <h2 className="text-[19px]">{title}</h2>
+        <p>{text}</p>
+      </section>
+    </main>
+  );
+
   // Every idea may be on the schedule already (they leave this tab), which is not the same
   // as a trip with no ideas at all.
   if (ideas.length === 0 && (await hasScheduledIdeas(tripId, user.id))) {
+    if (locked) return emptyWhenOver("Every idea is on the schedule.", "You'll find them on the Schedule tab.");
     return (
       <main className={`${screenClass} flex-1`}>
         <section className={`${cardClass} gap-3 px-5 py-6`}>
@@ -75,6 +93,7 @@ async function IdeasContent({
   }
 
   if (ideas.length === 0) {
+    if (locked) return emptyWhenOver("No ideas", "Nobody added an idea to this trip.");
     return (
       <main className={`${screenClass} flex-1`}>
         <section className={`${cardClass} gap-3 px-5 py-6`}>
@@ -114,7 +133,14 @@ async function IdeasContent({
     list.map((idea) => ({
       id: idea.id,
       text: [idea.name, idea.area, idea.notes].filter(Boolean).join(" "),
-      card: <IdeaCard idea={idea} tripId={tripId} canChange={idea.addedBy.id === user.id || trip.ownerId === user.id} />,
+      card: (
+        <IdeaCard
+          idea={idea}
+          tripId={tripId}
+          canChange={idea.addedBy.id === user.id || trip.ownerId === user.id}
+          locked={locked}
+        />
+      ),
     }));
   // A list with nothing in it is left out.
   const groups = [
@@ -124,9 +150,10 @@ async function IdeasContent({
 
   return (
     <main className={`${screenClass} flex-1`}>
+      {locked ? <PlanLockedNote /> : null}
       <IdeaSearch key={selected} filters={filters} groups={groups} />
 
-      {addButton}
+      {locked ? null : addButton}
     </main>
   );
 }

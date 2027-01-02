@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createTripAction, deleteTripAction, leaveTripAction, updateTripAction } from "./actions";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTripAction, deleteTripAction, extendTripAction, leaveTripAction, updateTripAction } from "./actions";
 import { emptyTripValues } from "@/lib/trip-form-state";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   createTrip: vi.fn(),
   updateTripForMember: vi.fn(),
+  extendFinishedTrip: vi.fn(),
+  getTripForMember: vi.fn(),
   deleteTripForOwner: vi.fn(),
   leaveTrip: vi.fn(),
   revalidatePath: vi.fn(),
@@ -20,6 +22,8 @@ vi.mock("@/lib/current-user", () => ({ getCurrentUser: mocks.getCurrentUser }));
 vi.mock("@/lib/trips", () => ({
   createTrip: mocks.createTrip,
   updateTripForMember: mocks.updateTripForMember,
+  extendFinishedTrip: mocks.extendFinishedTrip,
+  getTripForMember: mocks.getTripForMember,
   deleteTripForOwner: mocks.deleteTripForOwner,
   leaveTrip: mocks.leaveTrip,
 }));
@@ -135,6 +139,14 @@ describe("updateTripAction", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("changes nothing on a trip that is over, and redraws the edit address, now Trip settings", async () => {
+    mocks.updateTripForMember.mockResolvedValue("over");
+    await expect(
+      updateTripAction(initial, formWith({ ...good, tripId: "trip-1" })),
+    ).rejects.toThrow("redirect:/trips/trip-1/edit");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1", "layout");
+  });
+
   it("does not even try to save without a trip id", async () => {
     const state = await updateTripAction(initial, formWith(good));
     expect(state.errors.form).toBe("We couldn't find that trip.");
@@ -162,6 +174,49 @@ describe("updateTripAction", () => {
     expect(state.errors.destination).toBe("Keep it to 60 characters or fewer.");
     expect(state.values.destination).toBe("x".repeat(61));
     expect(mocks.updateTripForMember).not.toHaveBeenCalled();
+  });
+});
+
+describe("extendTripAction", () => {
+  const before = { value: "2027-03-15" };
+  const finished = { id: "trip-1", ownerId: "u1", endDate: "2027-03-15", timeZone: "Asia/Manila" };
+  const form = (endDate: string) => formWith({ tripId: "trip-1", endDate });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-03-20T04:00:00Z"));
+    mocks.extendFinishedTrip.mockResolvedValue(false);
+    mocks.getTripForMember.mockResolvedValue(finished);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("moves the last day as the signed-in person and goes to the Schedule", async () => {
+    mocks.extendFinishedTrip.mockResolvedValue(true);
+    await expect(extendTripAction(before, form("2027-03-20"))).rejects.toThrow("redirect:/trips/trip-1/schedule");
+    expect(mocks.extendFinishedTrip).toHaveBeenCalledWith("trip-1", "u1", "2027-03-20");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1", "layout");
+  });
+
+  it.each(["2027-03-14", "2027-03-15"])("asks for a later day and keeps the one picked (%s)", async (day) => {
+    await expect(extendTripAction(before, form(day))).resolves.toEqual({
+      error: "Pick a day after Mar 15, 2027.",
+      value: day,
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the trip isn't over anymore", { ...finished, endDate: "2027-03-20" }],
+    ["the person no longer owns it", { ...finished, ownerId: "u2" }],
+    ["the person isn't in the trip", null],
+  ])("redraws the edit address when %s", async (_label, trip) => {
+    mocks.getTripForMember.mockResolvedValue(trip);
+    await expect(extendTripAction(before, form("2027-03-14"))).rejects.toThrow("redirect:/trips/trip-1/edit");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/trips/trip-1", "layout");
   });
 });
 

@@ -82,6 +82,15 @@ describe("CostReviewView, new cost", () => {
     expect(out).not.toContain("₫1,000.00");
     expect(out).toContain("takes the extra dong");
   });
+
+  it.each([
+    ["KHR", "riel"], ["LAK", "kip"], ["MMK", "kyat"], ["BND", "cent"], ["MOP", "avo"], ["INR", "paisa"],
+    ["NPR", "paisa"], ["LKR", "cent"], ["MVR", "laari"], ["QAR", "dirham"], ["SAR", "halala"], ["TRY", "kuruş"],
+    ["CAD", "cent"],
+  ])("names the smallest unit of %s: %s", (currency, unit) => {
+    const out = html({ ...base, currency, amount: 100000, extraTakers: [ben] });
+    expect(out).toContain(`so Ben takes the extra ${unit}.`);
+  });
 });
 
 describe("CostReviewView, receipt photo", () => {
