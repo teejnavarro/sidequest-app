@@ -3,26 +3,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/lib/db";
+import { safeErrorLabels } from "@/lib/safe-error";
 import * as schema from "@/db/auth-schema";
-
-const SAFE_CODE = /^[A-Z0-9_]{1,40}$/;
-const SAFE_NAME = /^[A-Za-z]{1,30}Error$/;
-
-// Error names and fixed codes only, following each error's cause. An error's message
-// is never used, because a failed database query puts its values there.
-function safeErrorLabels(value: unknown): string[] {
-  const labels: string[] = [];
-  let current = value;
-  for (let depth = 0; depth < 5 && typeof current === "object" && current; depth++) {
-    const { name, code, digest, cause } = current as Record<string, unknown>;
-    if (typeof name === "string" && SAFE_NAME.test(name)) labels.push(name);
-    for (const fixed of [code, digest]) {
-      if (typeof fixed === "string" && SAFE_CODE.test(fixed)) labels.push(fixed);
-    }
-    current = cause;
-  }
-  return [...new Set(labels)];
-}
 
 // Better Auth's logs can carry query values, including session tokens. This keeps
 // what a log needs for debugging and drops the rest.
