@@ -34,6 +34,7 @@ export function PaymentAccountForm({
     values,
   });
   const [kind, setKind] = useState(values.kind || "gcash");
+  const [shrinking, setShrinking] = useState(false);
   const { errors } = state;
   const isBank = kind === "bank";
   const numberLabel = kind === "gcash" ? "GCash number" : kind === "maya" ? "Maya number" : "Account number";
@@ -125,13 +126,14 @@ export function PaymentAccountForm({
             addLabel="Add a QR image"
             help="A screenshot of your receive QR. It's made smaller before it uploads."
             previewAlt="Your QR code"
+            onBusy={setShrinking}
           />
           {errors.qr ? <span className={errorClass}>{errors.qr}</span> : null}
         </div>
       </div>
 
       <div className="grid gap-3">
-        <button type="submit" disabled={pending} className={`${primaryButton} w-full`}>
+        <button type="submit" disabled={pending || shrinking} className={`${primaryButton} w-full`}>
           {pending ? "Saving…" : "Save details"}
         </button>
         <p role="alert" className={`${errorClass} empty:hidden`}>
