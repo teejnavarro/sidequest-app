@@ -47,7 +47,7 @@ async function ProfileContent() {
           className={`inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
         >
           <ShieldCheck size={18} weight="bold" aria-hidden="true" />
-          Privacy note
+          Your data and privacy
         </Link>
         <Link
           href="/profile/delete"
