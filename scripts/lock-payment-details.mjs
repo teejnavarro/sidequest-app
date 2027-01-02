@@ -1,5 +1,5 @@
-// Locks the payment details and QR files that were saved before locking, and removes QR files no
-// account uses. It prints the settings file it used and counts, never an address, an id, a path
+// Locks the payment details and QR files that are not locked, or are locked with an older key, and
+// removes QR files no account uses. It prints the settings file it used and counts, never an address, an id, a path
 // or a value.
 //
 //   node --conditions=react-server scripts/lock-payment-details.mjs                   counts only
@@ -10,6 +10,10 @@
 // from .env.development.local, or from the file named in DB_ENV_FILE, and from nowhere else.
 // Production needs the owner's OK, and the new code must be live there first: the old code shows
 // locked text as it is and saves new details unlocked.
+//
+// A new key: put it first in PAYMENT_KEYS and keep the old one behind it ("v2=...,v1=..."), make
+// that live, save one account's payment details in the app, then run this. Take the old key out
+// only when nothing is counted under an older key.
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { neon } from "@neondatabase/serverless";
@@ -18,26 +22,33 @@ import { lockAccountText, lockQr, looksLocked, openAccountText, openQr, parsePay
 
 const HOUR = 60 * 60 * 1000;
 
-// What one row holds now. `qr` also carries the file's bytes when it is an unlocked picture.
+// What one row holds now. `plain` is the opened texts, `oldTexts` how many of them are locked with
+// an older key than the first, and `oldQr` says the same of the file. `bytes` is the picture.
 async function inspect(row, store, keys) {
   const stored = { bankName: row.bank_name, accountName: row.account_name, number: row.account_number };
   const values = Object.values(stored).filter((value) => value !== null);
   const opened = openAccountText(row.id, stored, keys);
   // "mixed": not all locked and not a whole older row, so someone changed it.
   const texts = opened?.state ?? (values.every(looksLocked) ? "unopenable" : "mixed");
+  const first = `${keys[0].name}:`;
+  const oldTexts = texts === "locked" ? values.filter((value) => !value.startsWith(first)).length : 0;
+  const seen = { stored, values, texts, oldTexts, plain: opened };
 
-  if (row.qr_path === null) return { stored, values, texts, qr: "none" };
+  if (row.qr_path === null) return { ...seen, qr: "none" };
   let bytes;
   try {
     bytes = await store.read(row.qr_path);
   } catch {
-    return { stored, values, texts, qr: "unread" };
+    return { ...seen, qr: "unread" };
   }
-  if (bytes === null) return { stored, values, texts, qr: "missing" };
+  if (bytes === null) return { ...seen, qr: "missing" };
   const picture = openQr(row.id, row.qr_path, bytes, keys);
-  if (picture) return { stored, values, texts, qr: picture.state, bytes: picture.bytes };
+  if (picture) {
+    const oldQr = picture.state === "locked" && !Buffer.from(bytes).toString("latin1", 0, first.length).startsWith(first);
+    return { ...seen, qr: picture.state, oldQr, bytes: picture.bytes };
+  }
   const shaped = row.qr_path.endsWith(".bin") || looksLocked(Buffer.from(bytes.subarray(0, 24)).toString("latin1"));
-  return { stored, values, texts, qr: shaped ? "unopenable" : "other" };
+  return { ...seen, qr: shaped ? "unopenable" : "other" };
 }
 
 async function readRows(sql, store, keys, userPrefix) {
@@ -55,9 +66,11 @@ function countsOf(seen) {
     accounts: seen.length,
     "texts locked": texts((item, value) => item.texts !== "unopenable" && looksLocked(value)),
     "texts not locked": texts((_item, value) => !looksLocked(value)),
+    "texts locked with an older key": seen.reduce((sum, item) => sum + item.oldTexts, 0),
     "texts that can't be opened": texts((item) => item.texts === "unopenable"),
     "accounts mixed or damaged": seen.filter((item) => item.texts === "mixed").length,
     "QR files locked": files("locked"),
+    "QR files locked with an older key": seen.filter((item) => item.oldQr).length,
     "QR files not locked": files("plain"),
     "QR files missing": files("missing"),
     "QR files that can't be opened": files("unopenable"),
@@ -66,17 +79,19 @@ function countsOf(seen) {
   };
 }
 
-// Locks one account. The new picture is stored and read back before the row changes, the row
+// Locks one account with the first key, texts and picture each only if they need it. The new picture is stored and read back before the row changes, the row
 // changes only if nobody saved it since it was read, and the old picture goes last.
 async function lockRow(item, { sql, store, keys }) {
-  const { row, stored, texts, qr, bytes } = item;
+  const { row, stored, texts, oldTexts, plain, qr, oldQr, bytes } = item;
   if (texts === "mixed" || qr === "other") return "skipped";
-  if (texts === "locked" && (qr === "locked" || qr === "none" || qr === "missing")) return "nothing";
   if (qr === "unread") return "failed";
+  const lockTexts = texts === "plain" || oldTexts > 0;
+  const lockFile = qr === "plain" || oldQr;
+  if (!lockTexts && !lockFile) return "nothing";
 
-  const next = texts === "plain" ? lockAccountText(row.id, stored, keys) : stored;
+  const next = lockTexts ? lockAccountText(row.id, plain, keys) : stored;
   let newPath = null;
-  if (qr === "plain") {
+  if (lockFile) {
     newPath = await store.put(lockQr(row.id, bytes, keys));
     const back = await store.read(newPath);
     const check = back && openQr(row.id, newPath, back, keys);
@@ -101,13 +116,14 @@ async function lockRow(item, { sql, store, keys }) {
   return "locked";
 }
 
-// Counts, and with `apply` locks what is plain. Refuses to write unless the key opens something
-// the app already locked and nothing locked fails to open: that proves it is the app's key.
+// Counts, and with `apply` locks what is plain or under an older key. Refuses to write unless the
+// first key opens texts already locked with it and nothing locked fails to open: that proves the
+// first key is the app's key.
 export async function lockPaymentDetails({ sql, store, keys, apply, userPrefix }) {
   const seen = await readRows(sql, store, keys, userPrefix);
   const before = countsOf(seen);
   if (!apply) return { before };
-  const proven = seen.some((item) => item.texts === "locked");
+  const proven = seen.some((item) => item.texts === "locked" && item.oldTexts === 0);
   if (!proven || seen.some((item) => item.texts === "unopenable" || item.qr === "unopenable")) {
     return { before, refused: true };
   }
@@ -239,7 +255,10 @@ async function main() {
 
     sayCounts("Counts before:", result.before);
     if (result.refused) {
-      return stop("Stopped: the key is not proven. No locked account opens, or something locked can't be opened. Nothing was changed.");
+      return stop(
+        "Stopped: the key is not proven. No account locked with the first key opens, or something locked can't be opened. " +
+          "Save one account's payment details in the app with the new key live, then run this again. Nothing was changed.",
+      );
     }
     const { done, after } = result;
     sayCounts("This run:", {
@@ -249,7 +268,14 @@ async function main() {
       failed: done.failed,
     });
     sayCounts("Counts after:", { ...after, ...files });
-    const open = ["texts not locked", "QR files not locked", "QR files that are neither locked nor a picture", "QR files that could not be read"];
+    const open = [
+      "texts not locked",
+      "texts locked with an older key",
+      "QR files not locked",
+      "QR files locked with an older key",
+      "QR files that are neither locked nor a picture",
+      "QR files that could not be read",
+    ];
     if (done.failed || done.meanwhile || done.skipped || open.some((name) => after[name] > 0)) process.exitCode = 1;
   } catch {
     stop("Stopped: a database or store request failed.");
