@@ -501,7 +501,37 @@ export const notifySetting = pgTable("notify_setting", {
   ideas: boolean("ideas").notNull().default(false),
   approvals: boolean("approvals").notNull().default(false),
   people: boolean("people").notNull().default(false),
+  replies: boolean("replies").notNull().default(true),
+  feedback: boolean("feedback").notNull().default(true),
 });
+
+// What someone sent the owner, and the owner's answer. Read and written through
+// src/lib/feedback.ts. No cascade from user: deleteAccount removes it.
+export const feedback = pgTable(
+  "feedback",
+  {
+    id: text("id").primaryKey(), // made by the form, so that a double tap saves once
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id),
+    kind: text("kind").notNull(), // FEEDBACK_KINDS
+    message: text("message").notNull(),
+    screen: text("screen"), // FEEDBACK_SCREENS
+    device: text("device"), // such as "Android, Chrome"
+    status: text("status").notNull().default("new"), // FEEDBACK_STATUSES
+    reply: text("reply"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("feedback_userId_createdAt_idx").on(table.userId, table.createdAt),
+    check("feedback_kind_check", sql`${table.kind} in ('bug', 'suggestion')`),
+    check("feedback_status_check", sql`${table.status} in ('new', 'planned', 'fixed', 'not-planned')`),
+  ],
+);
 
 // When a trip last sent a round of a limited kind (at most one every 30 minutes).
 export const notifyThrottle = pgTable(
