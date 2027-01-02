@@ -75,7 +75,7 @@ movement goes away. Every gesture also has a plain way to do the same thing.
 |---|---|---|
 | Pill glide | Trip tabs, the colors choice, the two-part rate switch | The soft blue pill slides to the chosen option |
 | Color swipe | Menu on My trips: Phone, Light, Dark | The new colors wipe across. The choice is kept on that phone only |
-| Menu from its button | Your face on My trips | Grows out of the face: Profile, Colors, Sign out |
+| Menu from its button | Your face on My trips | Grows out of the face: Profile, Get the app, Send feedback, Colors, Sign out |
 | Fan-out | Faces on the trip header (tap) and trip cards (press or hover) | The faces spread so each is seen in full |
 | Badge pop | Votes and "Copied" | The count pops after your own tap, never on opening the page |
 | Search expand | Ideas | The round button widens over the chips. Accents and capitals don't matter |
@@ -372,7 +372,7 @@ One card on Profile, between the name card and Payment details.
 
 ## Your data and privacy (SQ-049, owner-approved in Lavish 2026-12-27)
 
-`/privacy`, public. The task band is titled "Your data and privacy", with the back link "Profile" when signed in and "Sidequest" when signed out. Ten cards (20px sides, 16px top and bottom, 19px titles), then three muted 13px lines. The words are the same for everyone. Change the date at the bottom whenever the words change. The words about the invite link were approved after review, on 2027-01-02. The owner accepted the words on why data is kept, on who Sidequest is for, and the longer lines about what is kept, seen and deleted on 2027-01-03.
+`/privacy`, public. The task band is titled "Your data and privacy", with the back link "Profile" when signed in and "Sidequest" when signed out. Ten cards (20px sides, 16px top and bottom, 19px titles), then three muted 13px lines. The words are the same for everyone. Change the date at the bottom whenever the words change. The words about the invite link were approved after review, on 2027-01-02. The owner accepted the words on why data is kept, on who Sidequest is for, and the longer lines about what is kept, seen and deleted on 2027-01-03. The words about signing out were made exact with SQ-051; the owner sees them at its phone check.
 
 1. **The short version:** five rows, 10px apart, each with a 20px bold icon in `blue-text`:
    - `EyeSlash`, "Sidequest doesn't read your contacts, messages or location. It only gets the photos you pick."
@@ -385,7 +385,7 @@ One card on Profile, between the name card and Payment details.
 4. **What we never ask for**, bullets: "Card numbers, PINs, passwords or one-time codes. If anyone asks for these in Sidequest's name, it isn't us.", "Your contacts, messages, location or photo library."
 5. **Who sees it**, bullets: "A trip's ideas, schedule, bookings and costs: only the people in it.", "A trip's invite link: anyone who has it can see the trip's name, place, dates and who's going, and can join.", "Your payment details: only people in a trip with you right now.", "A payment receipt: only the person who paid and the person paid.", "A receipt photo on a cost: everyone in the trip right now. It stays with the trip if the person who added it deletes their account.", "Your email: nobody in your trips. We use it to sign you in."
 6. **What Sidequest's maker can see**, three paragraphs: "One person runs Sidequest. To fix problems, they can open the database and the image store, so they could see names, email addresses, trips, costs, photos and feedback there.", "Payment details and QR images are locked with a separate key, so they can't be read just by opening the database. Only the type, such as GCash, Maya or bank, can be read there. The maker looks after that key because the app needs it to show the details to your friends.", "We'd rather tell you this than promise that nobody could ever look."
-7. **What's saved on phones**, bullets: "If you get the app, the current and upcoming trips you open in it are saved on your phone so they open with no signal.", "Your friends' phones save your payment details the same way.", "Those details are hidden on a phone that has had no internet for 7 days. Trips a person has left are erased the next time they open Sidequest with internet.", "Signing out erases everything saved on that phone."
+7. **What's saved on phones**, bullets: "If you get the app, the current and upcoming trips you open in it are saved on your phone so they open with no signal.", "Your friends' phones save your payment details the same way.", "Those details are hidden on a phone that has had no internet for 7 days. Trips a person has left are erased the next time they open Sidequest with internet.", "Signing out erases the trips and payment details saved on that phone."
 8. **Companies that help run it**, bullets: "Vercel runs the website and stores images. Its visit logs can include your internet address and the page address you opened.", "Neon stores the database.", "Google signs you in and shows the small maps. When a map loads, Google sees the place and your internet address, and may use its own cookies.", "Apple, Google or your browser's maker delivers notifications, if you turn them on." Then muted 13px "Some of these companies keep data outside the Philippines."
 9. **How long we keep it**, bullets: "Trips stay until the trip's owner deletes them. A trip only you are in is deleted with your account.", "Your own details stay until you change them or delete your account.", "After something is deleted, our database company can still restore it for a limited time."
 10. **Deleting your account**, two paragraphs: "Go to Profile, then Delete my account. Your name, email, photo, payment details, feedback and your receipts are deleted. Costs and payments you were part of stay in the trip as "Former member", so your friends' balances still add up. Ideas, votes, schedule items and bookings you added stay in those trips too.", "Signing in again later starts a new, empty account."
@@ -397,3 +397,21 @@ One card on Profile, between the name card and Payment details.
   - How long we keep it: `SuitcaseRolling` "Go to my trips" and `UserCircle` "Change your details" (Profile).
   - Deleting your account: `Trash` "Delete my account".
 - **Links to this page** say "Your data and privacy" too: Profile and both places on the homepage.
+
+## Get the app (SQ-051, owner-approved in Lavish 2026-12-27)
+
+People see "Get the app" and "Get the Sidequest app", never "Install" (the phone's own pop-up may say Install).
+
+**The card** is the first card on My trips, above the trips, and overlaps the band like they do. 12px between its parts:
+
+- **Top row:** the app icon with its blue square at 52px, then "Get the Sidequest app" (19px) over muted 13px "Opens like an app, and your trip still opens with no signal." In the corner a 44px round button without a fill, `X`, called "Not now".
+- **Three rows**, 13px, 8px apart, each with a 20px bold icon in `blue-text`: `EyeSlash` "Doesn't read your contacts, messages or location.", `Key` "Google signs you in, so we never see your password.", `Prohibit` "No ads, and your data is never sold."
+- **The main button**, amber and full width:
+  - Android, when the browser offers it: `DownloadSimple` "Get the app". It opens the phone's own pop-up.
+  - Safari or Chrome on iPhone: `Export` "Show me how". It opens the steps sheet (see Notifications).
+  - Inside a chat app: first a `blue-soft` note with `Info`, "You're inside a chat app. Open Sidequest in Safari or Chrome first, then get the app from there.", then `Copy` "Copy the link". After the tap the button says "Copied" or "Couldn't copy" for two seconds.
+- **Under the button**, centered, 14px bold `blue-text`, underlined, 44px tall: `ShieldCheck` "What we keep and who sees it", to "Your data and privacy".
+
+**Who sees it:** only someone with a trip, where Sidequest can be installed and isn't running as the installed app. After the X it stays away on that phone, also after signing out. Computers and other browsers don't have it.
+
+**The menu line:** "Get the app" with `DownloadSimple`, between "Profile" and "Send feedback". It shows in the same places, with or without a trip, and stays after the X. It does what the card's button does. Inside a chat app it opens a sheet from the bottom with the card's title, the same note, "Copy the link" and a quiet "Close". That sheet isn't in the approved mockup; it reuses the approved words, and the owner sees it at the phone check.

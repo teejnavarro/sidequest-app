@@ -1498,3 +1498,45 @@ the old one off. It can have side effects: a new sign-in secret signs everyone o
 - Read the leak plan.
 - Keep a printed copy off this PC.
 - Know where each key is changed. The plan lists them.
+
+## Chapter 31: Inviting people to get the app
+
+### The problem
+
+Sidequest can sit on a phone like any other app, but nobody knows that unless the app says so. Said at the
+wrong moment, or to someone who can't do it, it is just a box in the way.
+
+### One tap on Android, three steps on iPhone
+
+Android's browser can tell a website "this one can be installed" and let the site open the phone's own
+pop-up. It says this once and early, so Sidequest catches it as the page starts and keeps it for the
+button. An iPhone offers nothing of the kind. Only the person can add the app, from Safari's or Chrome's own
+menu, so the best we can do is show the three steps.
+
+### Only where it can work
+
+A button that can't work teaches people to stop trusting buttons. So the card shows only to someone with a
+trip, on a phone that can do it, and never inside the installed app. A chat app's built-in browser can't do
+it, so there the card says to open Sidequest in Safari or Chrome first.
+
+### Remembering "no"
+
+Closing the card should be enough. The note that remembers it is written by the server, because Safari
+throws away notes a page writes for itself after a week of use without a visit. People open a trip app
+rarely, so the card would keep coming back. The note says only that the card was closed, not who closed it.
+
+### Why real phones come last
+
+Tests and a browser on a PC can pretend to be a phone, but only by telling the site what we expect a phone
+to say. They can't show the icon on a home screen, the app opening in airplane mode, or a bank app reading a
+saved QR. So the real phones are tried after everything else passes, when what they find is about the phone
+and not an ordinary bug. This time they are tried on the live site, after the merge, which means a problem
+is found where friends would find it too.
+
+### Your action items
+
+- After the merge, remove any Sidequest icon that came from staging.
+- Open the live site on an iPhone and on an Android phone, and get the app.
+- In each, open the installed app, open a trip in airplane mode, read a saved QR with your bank app, tap a
+  notification, and sign out. Try a very weak connection too, and note what happens.
+- Then invite your friends.

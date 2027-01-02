@@ -179,7 +179,7 @@ export default function PrivacyPage() {
               Those details are hidden on a phone that has had no internet for 7 days. Trips a person has left are erased
               the next time they open Sidequest with internet.
             </li>
-            <li>Signing out erases everything saved on that phone.</li>
+            <li>Signing out erases the trips and payment details saved on that phone.</li>
           </ul>
         </Section>
         <Section title="Companies that help run it">
