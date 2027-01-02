@@ -858,7 +858,7 @@ photo is a file, and files are a privacy question. Here is how it works.
 - **The browser never sees the storage name.** The page only ever knows "this cost has a photo". The
   path stays on the server and is never taken from a form either.
 - **When things are deleted.** Deleting a trip deletes its photos. Deleting an account keeps photos on
-  costs in trips with other people, because those costs belong to the group. The privacy note says so.
+  costs in trips with other people, because those costs belong to the group. The privacy page says so.
 
 ### The phone-sized trap
 
@@ -1411,3 +1411,48 @@ leaves only when you tap, so you always know whether you sent it.
 - After the merge, try it on the live site: a second person sends one suggestion. You should get a
   notification (turn it on in Profile first), open the inbox, reply and mark it. They should see your
   reply. Then have them add `/feedback/inbox` to the end of the site's address: it should not be found.
+
+## Chapter 29: Saying what you keep
+
+### The problem
+
+The old privacy note was short and had grown a line at a time. The new page, "Your data and privacy",
+says in one place what Sidequest keeps, who sees it, which companies help run it and how to get rid of it.
+
+### Why it doesn't promise that nobody can look
+
+Sidequest is run by one person, and whoever runs an app can open its database. Payment details and QR
+images are locked with a separate key, but trips, costs and photos are not. So the page says what the
+maker can see. A promise that nobody could ever look would be untrue, and one untrue line makes people
+doubt all the others.
+
+### Words now, links a moment later
+
+The words are the same for everyone, so they are ready before the app knows who you are. Finding that out
+takes a moment. If you are signed in, links then appear inside the cards, such as "Choose your
+notifications". If you aren't, they are never sent to your phone at all: a link you can't use is only
+clutter.
+
+### Pointing at one part of a page
+
+An address can end in `#` and a name, like `/profile#payment-details`. That means "open Profile and go to
+this card". The catch: Profile's cards wait for the database, so the card may not be there yet when the
+app looks for it. It looks once, gives up and leaves you wherever you were. The card above it also grows a
+moment later, which pushes it further down. So a small piece of code goes to the card once it has arrived
+and holds it in place for up to 3 seconds. Touch the screen, turn the wheel or press a key and it lets go
+at once, because your own scrolling should always win.
+
+### Your action items
+
+Before the merge, check it on your phone on the test site. Claude moves the test site to this version
+after your OK, once no other check is using it. Vercel's own login shows first.
+
+1. Signed out, open `/privacy` (add it to the end of the test site's address). Every card should be there,
+   with no links inside the cards.
+2. Sign in and turn notifications on (on an iPhone, do this in the installed app).
+3. Open `/privacy` and tap "Choose your notifications". You should land on the Notifications card.
+4. Go back and tap "Check your payment details". You should land on the Payment details card.
+5. If a tap lands in the wrong place, don't merge. Tell Claude where it landed.
+
+Also check that the date at the bottom of the page is the day you merge. After the merge, do the same on
+the live site: open `/privacy` signed out, then signed in, and tap those two links.
