@@ -1,3 +1,4 @@
+import { neonConfig } from "@neondatabase/serverless";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { DrizzleQueryError } from "drizzle-orm/errors";
@@ -201,6 +202,28 @@ describe("auth logs", () => {
     expect(output).not.toContain("select");
     expect(output).toContain("INTERNAL_SERVER_ERROR");
     expect(output).toContain("HANGING_PROMISE_REJECTION");
+  });
+
+  it("names the reason a database call failed, without the SQL or its values", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://test:test@db.invalid/test");
+    const { writeAuthLog } = await import("./auth");
+    const { db } = await import("./db");
+    const originalFetch = neonConfig.fetchFunction;
+    neonConfig.fetchFunction = () => Promise.reject(hanging);
+    const lookup = db.query.session.findFirst({ where: (session, { eq }) => eq(session.token, TOKEN) });
+    const error: unknown = await lookup
+      .then(() => expect.fail("the lookup should have failed"), (reason: unknown) => reason)
+      .finally(() => {
+        neonConfig.fetchFunction = originalFetch;
+      });
+    const spies = captureLogs();
+
+    writeAuthLog("error", "INTERNAL_SERVER_ERROR", error);
+
+    const output = printed(spies);
+    expect(output).toContain("HANGING_PROMISE_REJECTION");
+    expect(output).not.toContain(TOKEN);
+    expect(output).not.toContain("select");
   });
 
   it("drops tokens when the error itself is passed as the message", async () => {

@@ -393,6 +393,90 @@ describe("the locking script on the dev database", () => {
     }, TIMEOUT);
   });
 
+  describe("after a new key is put first", () => {
+    const makeTwoKeys = (lock: Lock) => {
+      const [v1, v2] = ["v1", "v2"].map((name) => `${name}=${randomBytes(32).toString("base64")}`);
+      return {
+        old: lock.parsePaymentKeys(v1),
+        fresh: lock.parsePaymentKeys(v2),
+        both: lock.parsePaymentKeys(`${v2},${v1}`),
+      };
+    };
+
+    // One account whose texts and picture are locked with the keys given for each.
+    async function addLocked(
+      user: string,
+      name: string,
+      lock: Lock,
+      store: ReturnType<typeof memoryStore>,
+      textKeys: Keys,
+      qrKeys: Keys,
+    ) {
+      const id = idOf(user, name);
+      const picture = makePicture();
+      const path = store.add(`qr/${name}-${RUN}.bin`, lock.lockQr(id, picture, qrKeys));
+      await addAccount(user, name, lock.lockAccountText(id, bank, textKeys), path);
+      return { id, picture, path };
+    }
+
+    it("moves texts and pictures under the older key to the new one, and changes nothing the second time", async () => {
+      const lock = await load();
+      const { old, fresh, both } = makeTwoKeys(lock);
+      const store = memoryStore();
+      const user = await addPerson("new-key");
+      const allNew = await addLocked(user, "all-new", lock, store, fresh, fresh);
+      const allOld = await addLocked(user, "all-old", lock, store, old, old);
+      const oldQr = await addLocked(user, "old-qr", lock, store, fresh, old);
+      const oldTexts = await addLocked(user, "old-texts", lock, store, old, fresh);
+      const before = await rowsOf(user);
+      const run = () =>
+        lock.lockPaymentDetails({ sql: watched(), store, keys: both, apply: true, userPrefix: user });
+
+      await run();
+      const after = await rowsOf(user);
+      for (const { id, picture } of [allNew, allOld, oldQr, oldTexts]) {
+        expect(await opened(lock, fresh, after[id]!, store), id).toEqual({
+          texts: { state: "locked", ...bank },
+          qr: { state: "locked", bytes: [...picture] },
+        });
+      }
+      expect(after[allNew.id]).toEqual(before[allNew.id]);
+      expect(after[oldTexts.id]!.qr_path).toBe(oldTexts.path);
+      expect(store.files.has(allOld.path)).toBe(false);
+      expect(store.files.has(oldQr.path)).toBe(false);
+      expect(store.files.size).toBe(4);
+
+      const filesAfter = store.contents();
+      await run();
+      expect(await rowsOf(user)).toEqual(after);
+      expect(store.contents()).toEqual(filesAfter);
+    }, TIMEOUT);
+
+    it("changes nothing until something locked with the new key opens", async () => {
+      const lock = await load();
+      const { old, fresh, both } = makeTwoKeys(lock);
+      const { store, user, lockedId, plainId } = await seedPair("new-key-unproven", lock, old);
+      const run = () =>
+        Promise.resolve(
+          lock.lockPaymentDetails({ sql: watched(), store, keys: both, apply: true, userPrefix: user }),
+        ).catch(() => {});
+
+      const before = await rowsOf(user);
+      const filesBefore = store.contents();
+      await run();
+      expect(await rowsOf(user)).toEqual(before);
+      expect(store.contents()).toEqual(filesBefore);
+
+      // One account saved with the new key is the proof, and the same accounts are then locked.
+      const provenId = idOf(user, "proven");
+      await addAccount(user, "proven", lock.lockAccountText(provenId, bank, fresh), null);
+      await run();
+      const after = await rowsOf(user);
+      expect(after[lockedId]!.account_number).toMatch(/^v2:/);
+      expect(after[plainId]!.account_number).toMatch(/^v2:/);
+    }, TIMEOUT);
+  });
+
   describe("deleting unused QR files", () => {
     const now = new Date("2027-01-01T12:00:00Z");
     const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
