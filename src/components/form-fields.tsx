@@ -1,5 +1,4 @@
 import { CaretDown } from "@phosphor-icons/react/dist/ssr";
-import { IdeaTypeIcon } from "@/components/idea-type";
 import { errorClass, fieldClass, helpClass, labelClass } from "@/components/ui";
 
 // Small form pieces shared by the idea, schedule, trip and booking forms.
@@ -53,7 +52,7 @@ export function ChoiceChips({
 }: {
   name: string;
   legend: string;
-  options: { value: string; label: string; icon?: boolean }[];
+  options: { value: string; label: string; icon?: React.ReactNode }[];
   value: string;
   error?: string;
   onChange?: (value: string) => void;
@@ -78,7 +77,7 @@ export function ChoiceChips({
             <span
               className={`inline-flex min-h-11 items-center gap-1.5 rounded-full bg-chip px-3.5 text-sm font-bold text-ink peer-checked:bg-blue-soft peer-checked:text-blue-text peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-text`}
             >
-              {option.icon ? <IdeaTypeIcon type={option.value} /> : null}
+              {option.icon}
               {option.label}
             </span>
           </label>

@@ -5,6 +5,7 @@ import { createIdeaAction, updateIdeaAction } from "@/app/trips/[tripId]/ideas/a
 import type { IdeaFormState, IdeaFormValues } from "@/lib/idea-form-state";
 import { DURATIONS, IDEA_TYPES, currencySymbol } from "@/lib/idea-options";
 import { ChoiceChips, Field, describedBy } from "@/components/form-fields";
+import { IdeaTypeIcon } from "@/components/idea-type";
 import { SimilarIdeasHint } from "@/components/similar-ideas-hint";
 import type { IdeaName } from "@/lib/similar-ideas";
 import {
@@ -58,7 +59,11 @@ export function IdeaForm(props: IdeaFormProps) {
         <ChoiceChips
           name="type"
           legend="Type"
-          options={IDEA_TYPES.map((type) => ({ value: type.value, label: type.label, icon: true }))}
+          options={IDEA_TYPES.map((type) => ({
+            value: type.value,
+            label: type.label,
+            icon: <IdeaTypeIcon type={type.value} />,
+          }))}
           value={values.type}
           error={errors.type}
         />
