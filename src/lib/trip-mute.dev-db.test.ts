@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-// Who may mute a trip, against the real dev database, with made-up people and a trip that are
-// deleted afterwards. Run with: npm.cmd run test:dev-db
+// Who may mute a trip, and what switching a kind changes, against the real dev database, with
+// made-up people and a trip that are deleted afterwards. Run with: npm.cmd run test:dev-db
 //
 // Safety rules (the same as payments.dev-db.test.ts):
 // - The address comes from .env.development.local and nowhere else. No fallback: if that
@@ -34,7 +34,7 @@ function devDatabaseAddress(): string {
   return address;
 }
 
-describe("muting a trip on the dev database", () => {
+describe("the switches on the dev database", () => {
   let dbModule: typeof import("./db");
   let trips: typeof import("./trips");
   let schema: typeof import("@/db/trip-schema") & typeof import("@/db/auth-schema");
@@ -44,6 +44,7 @@ describe("muting a trip on the dev database", () => {
 
   async function cleanUp() {
     const { db } = dbModule;
+    await db.delete(schema.notifySetting).where(orm.like(schema.notifySetting.userId, `${ID_PREFIX}%`));
     await db.delete(schema.trip).where(orm.like(schema.trip.ownerId, `${ID_PREFIX}%`)); // its spots go with it
     await db.delete(schema.user).where(orm.like(schema.user.id, `${ID_PREFIX}%`));
   }
@@ -106,5 +107,24 @@ describe("muting a trip on the dev database", () => {
 
     expect(await trips.setTripMuted(tripId, BEN, false)).toBe(true);
     expect(await muted()).toEqual([]);
+  });
+
+  it("changes one kind for one person, and leaves the other kinds as they were", async () => {
+    const { getNotifySettings, setNotifyKind } = await import("./notify-settings");
+    const defaults = {
+      costs: true,
+      payments: true,
+      bookings: false,
+      schedule: false,
+      ideas: false,
+      approvals: false,
+      people: false,
+    };
+    await setNotifyKind(BEN, "costs", false); // his first switch, so there was no row yet
+    expect(await getNotifySettings(BEN)).toEqual({ ...defaults, costs: false });
+
+    await setNotifyKind(BEN, "ideas", true);
+    expect(await getNotifySettings(BEN)).toEqual({ ...defaults, costs: false, ideas: true });
+    expect(await getNotifySettings(ANA)).toEqual(defaults);
   });
 });
