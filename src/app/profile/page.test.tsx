@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({ getCurrentUserForPage: vi.fn() }));
 vi.mock("@/lib/current-user", () => ({ getCurrentUserForPage: mocks.getCurrentUserForPage }));
 vi.mock("@/app/actions", () => ({ signOut: vi.fn() }));
 vi.mock("./name-form", () => ({ NameForm: () => null }));
+vi.mock("./notifications-card", () => ({ NotificationsCard: () => null }));
 vi.mock("./payment-details-card", () => ({ PaymentDetailsCard: () => null }));
 
 // The page keeps its data in a component inside Suspense, so run that component directly.

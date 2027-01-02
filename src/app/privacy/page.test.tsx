@@ -62,6 +62,17 @@ describe("PrivacyPage", () => {
     expect(html).toContain('href="/"');
   });
 
+  it("says what notifications need and who delivers them", () => {
+    const html = renderStatic().replaceAll("&#x27;", "'");
+    const card = (title: string) => html.match(new RegExp(`<h2[^>]*>${title}</h2>[^]*?</section>`))?.[0] ?? "";
+    expect([...card("What Sidequest keeps").matchAll(/<li[^>]*>([^]*?)<\/li>/g)].at(-1)?.[1]).toBe(
+      "If you turn on notifications: an address your phone gives us so they can reach it.",
+    );
+    expect(card("Where it lives")).toContain(
+      "no ads or trackers of its own. Apple, Google or your browser's maker delivers notifications, if you turn them on.",
+    );
+  });
+
   it("says what is saved on phones, after what Sidequest keeps", () => {
     const html = renderStatic().replaceAll("&#x27;", "'");
     const card = html.match(/<section[^>]*><h2[^>]*>What's saved on phones<\/h2>[^]*?<\/section>/)?.[0] ?? "";
