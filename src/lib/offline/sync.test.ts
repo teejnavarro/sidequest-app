@@ -132,6 +132,8 @@ function newPhone() {
         await run.sync(call);
         await quiet();
       },
+      pause: run.pause,
+      resume: run.resume,
     };
   }
 
@@ -461,6 +463,21 @@ describe("signing out while a save is under way", () => {
     await quiet();
     expect(await phone.trips()).toEqual([]);
     expect(await phone.person()).toBeNull();
+  });
+
+  // The phone is already empty here, but Sidequest still answers that Maya is signed in.
+  it("asks and saves nothing while syncing is paused, and saves again once it may go on", async () => {
+    phone = newPhone();
+    phone.signedInAs("maya", ["t1"]);
+    phone.hasTrip("maya", copyOf("t1"));
+    const app = await phone.app();
+    app.pause();
+    await app.sync({ start: true, openTrip: "t1" });
+    expect(phone.asked).toEqual([]);
+    expect(await phone.trips()).toEqual([]);
+    app.resume();
+    await app.sync({ start: true, openTrip: "t1" });
+    expect(await phone.tripIds()).toEqual(["t1"]);
   });
 });
 
