@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChatCircleText, Compass, ShieldCheck, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { Face } from "@/components/face";
+import { ScrollToHash } from "@/components/scroll-to-hash";
 import { SignOutForm } from "@/components/sign-out-form";
 import { TaskBand } from "@/components/task-band";
 import { cardClass, focusRing, quietButton, screenClass, skeleton } from "@/components/ui";
@@ -46,7 +47,7 @@ async function ProfileContent() {
           className={`inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
         >
           <ShieldCheck size={18} weight="bold" aria-hidden="true" />
-          Privacy note
+          Your data and privacy
         </Link>
         <Link
           href="/profile/delete"
@@ -55,6 +56,7 @@ async function ProfileContent() {
           Delete my account
         </Link>
       </div>
+      <ScrollToHash />
     </>
   );
 }

@@ -39,7 +39,7 @@ function AccountRow({ account }: { account: PaymentAccountView }) {
 export async function PaymentDetailsCard({ userId }: { userId: string }) {
   const accounts = await listMyPaymentAccounts(userId);
   return (
-    <section className={`${cardClass} gap-3 px-5 py-4`} aria-label="Payment details">
+    <section id="payment-details" className={`${cardClass} scroll-mt-4 gap-3 px-5 py-4`} aria-label="Payment details">
       <div>
         <h2 className="text-[19px]">Payment details</h2>
         <p className={helpClass}>

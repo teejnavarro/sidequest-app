@@ -1,5 +1,6 @@
 import { Suspense, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerenderToNodeStream } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PrivacyPage from "./page";
 
@@ -16,13 +17,53 @@ async function renderBand() {
   return renderToStaticMarkup(await (band.type as () => Promise<ReactElement>)());
 }
 
-// What shows before the session is read, and for every visitor.
-function renderStatic() {
-  const kids = (PrivacyPage() as ReactElement<Kids>).props.children;
-  const suspense = kids.find((child) => child.type === Suspense)!;
-  const fallback = (suspense.props as { fallback: ReactElement }).fallback;
-  return renderToStaticMarkup(<>{[fallback, ...kids.filter((child) => child !== suspense)]}</>);
+// The finished page, once the parts that wait for the session have arrived. Without a chunk
+// limit, late parts stay in their own card instead of at the end of the page.
+async function renderWhole() {
+  const { prelude } = await prerenderToNodeStream(<PrivacyPage />, { progressiveChunkSize: Infinity });
+  let html = "";
+  for await (const chunk of prelude) html += chunk;
+  return html;
 }
+
+const text = (html: string) =>
+  html
+    .replace(/<!--[^]*?-->|<[^>]+>/g, "")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const heading = (html: string) => [...html.matchAll(/<h1[^>]*>([^]*?)<\/h1>/g)].map(([, title]) => text(title));
+
+// Every card's title and links, in the order they stand on the page.
+const cards = (html: string) =>
+  [...html.matchAll(/<section[^>]*>([^]*?)<\/section>/g)].map(([, card]) => ({
+    title: text(card.match(/<h2[^>]*>([^]*?)<\/h2>/)?.[1] ?? ""),
+    links: linksIn(card),
+  }));
+
+// A link is its address and its words together: "Delete my account" is also in a card's own words.
+const linksIn = (html: string) =>
+  [...html.matchAll(/<a ([^>]*)>([^]*?)<\/a>/g)].map(([, attributes, words]) => [
+    attributes.match(/href="([^"]*)"/)?.[1],
+    text(words),
+  ]);
+
+const contact = ["mailto:sidequestapprho@gmail.com", "sidequestapprho@gmail.com"];
+
+const cardsWithoutLinks = [
+  "The short version",
+  "What we keep",
+  "What we never ask for",
+  "Who sees it",
+  "What Sidequest's maker can see",
+  "What's saved on phones",
+  "Companies that help run it",
+  "How long we keep it",
+  "Deleting your account",
+].map((title) => ({ title, links: [] as string[][] }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,46 +86,50 @@ describe("PrivacyPage", () => {
     expect(html).not.toContain('href="/profile"');
   });
 
-  it("shows the approved note to everyone without reading the session", () => {
-    const html = renderStatic();
-    expect(mocks.getOptionalUserForPage).not.toHaveBeenCalled();
-    for (const title of ["What Sidequest keeps", "Who sees it", "Where it lives", "Deleting your account"]) {
-      expect(html).toContain(`>${title}</h2>`);
+  it("shows a signed-out visitor every card and no links but the contact address", async () => {
+    const html = await renderWhole();
+    expect(cards(html)).toEqual(cardsWithoutLinks);
+    expect(linksIn(html)).toEqual([["/", "Sidequest"], contact]);
+    expect(heading(html)).toEqual(["Your data and privacy"]);
+  });
+
+  it("gives someone signed in each link in its own card", async () => {
+    mocks.getOptionalUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
+    const links: Record<string, string[][]> = {
+      "What we keep": [
+        ["/profile#notifications", "Choose your notifications"],
+        ["/feedback", "See the feedback you sent"],
+      ],
+      "Who sees it": [["/profile#payment-details", "Check your payment details"]],
+      "How long we keep it": [
+        ["/trips", "Go to my trips"],
+        ["/profile", "Change your details"],
+      ],
+      "Deleting your account": [["/profile/delete", "Delete my account"]],
+    };
+    const html = await renderWhole();
+    expect(cards(html)).toEqual(cardsWithoutLinks.map(({ title }) => ({ title, links: links[title] ?? [] })));
+    expect(heading(html)).toEqual(["Your data and privacy"]);
+  });
+
+  it("shows all the words, and none of the links, while the session is still being read", () => {
+    mocks.getOptionalUserForPage.mockReturnValue(new Promise(() => {}));
+    // This render doesn't wait: whatever sits behind the session is missing from it.
+    const html = renderToStaticMarkup(<PrivacyPage />);
+    expect(cards(html)).toEqual(cardsWithoutLinks);
+    expect(linksIn(html)).toEqual([["/", "Sidequest"], contact]);
+    expect(heading(html)).toEqual(["Your data and privacy"]);
+    const words = text(html);
+    // One sentence from each card that has links.
+    for (const sentence of [
+      "What you add to trips: ideas, votes, the schedule, bookings, costs and payments.",
+      "Your email: nobody in your trips. We use it to sign you in.",
+      "Trips stay until the trip's owner deletes them.",
+      "Signing in again later starts a new, empty account.",
+    ]) {
+      expect(words).toContain(sentence);
     }
-    expect(html).toContain("Your email: nobody.");
-    expect(html).toContain('href="https://github.com/teejnavarro/sidequest-app"');
-    expect(html).toContain(
-      "A receipt photo on a cost: everyone in the trip right now. It stays with the trip if the person who added it deletes their account.",
-    );
-    // The day it was last changed; the exact day moves with the merge.
-    expect(html).toMatch(/>Updated \d{1,2} [A-Z][a-z]+ 20\d\d\.</);
-    // The fallback is the signed-out band, so the header is never empty.
-    expect(html).toContain('href="/"');
-  });
-
-  it("says what notifications and feedback keep, and who delivers notifications", () => {
-    const html = renderStatic().replaceAll("&#x27;", "'");
-    const card = (title: string) => html.match(new RegExp(`<h2[^>]*>${title}</h2>[^]*?</section>`))?.[0] ?? "";
-    const kept = [...card("What Sidequest keeps").matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line);
-    expect(kept.slice(-2)).toEqual([
-      "If you turn on notifications: an address your phone gives us so they can reach it.",
-      "Feedback you send, with the screen you were on and your phone and browser type.",
-    ]);
-    expect(card("Where it lives")).toContain(
-      "no ads or trackers of its own. Apple, Google or your browser's maker delivers notifications, if you turn them on.",
-    );
-  });
-
-  it("says what is saved on phones, after what Sidequest keeps", () => {
-    const html = renderStatic().replaceAll("&#x27;", "'");
-    const card = html.match(/<section[^>]*><h2[^>]*>What's saved on phones<\/h2>[^]*?<\/section>/)?.[0] ?? "";
-    expect([...card.matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line)).toEqual([
-      "If you get the app, your current and upcoming trips are saved on your phone so they open with no signal.",
-      "Your friends' phones save your payment details the same way.",
-      "Those details are hidden on a phone that has had no internet for 7 days. Once it's back online, trips that person has left are erased.",
-      "Signing out erases everything saved on that phone.",
-    ]);
-    const titles = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map(([, title]) => title);
-    expect(titles.slice(0, 3)).toEqual(["What Sidequest keeps", "What's saved on phones", "Who sees it"]);
+    // A real day, not the mockup's stand-in; the exact day moves with the merge.
+    expect(words).toMatch(/Updated \d{1,2} [A-Z][a-z]+ 20\d\d\./);
   });
 });

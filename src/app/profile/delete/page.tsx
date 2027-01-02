@@ -70,6 +70,8 @@ function Confirm({ check }: { check: DeletionCheck }) {
         <GoesItem>Your name, email and photo</GoesItem>
         <GoesItem>Your payment details and QR images</GoesItem>
         <GoesItem>Receipts you uploaded</GoesItem>
+        <GoesItem>Feedback you sent</GoesItem>
+        <GoesItem>Trips saved on this phone, and notifications</GoesItem>
         {check.soloTrips.map((trip) => (
           <GoesItem key={trip.tripId}>
             <b>{trip.name}</b>, since only you are in it

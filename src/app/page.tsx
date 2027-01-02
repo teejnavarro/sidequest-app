@@ -231,7 +231,7 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
                 href="/privacy"
                 className="inline-flex min-h-11 items-center justify-self-start text-[13px] text-muted underline underline-offset-2"
               >
-                Privacy note
+                Your data and privacy
               </Link>
             </>
           }
@@ -321,7 +321,7 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
           </Suspense>
           <div className="flex justify-center gap-6 pt-4">
             <Link href="/privacy" className={bandLink}>
-              Privacy note
+              Your data and privacy
             </Link>
             <a href={GITHUB_URL} className={bandLink}>
               <GithubLogo size={18} weight="bold" aria-hidden="true" />

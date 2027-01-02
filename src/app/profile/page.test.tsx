@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("ProfilePage", () => {
-  it("links the privacy note and Delete my account under Sign out", async () => {
+  it('links "Your data and privacy" and Delete my account under Sign out', async () => {
     const html = await renderContent();
     const signOut = html.indexOf("Sign out");
     const how = html.indexOf('href="/"');
@@ -36,7 +36,8 @@ describe("ProfilePage", () => {
     expect(privacy).toBeGreaterThan(how);
     expect(del).toBeGreaterThan(privacy);
     expect(html).toContain("How Sidequest works");
-    expect(html).toContain("Privacy note");
+    // The link has an icon before its words.
+    expect(html).toMatch(/<a [^>]*href="\/privacy"[^>]*>(?:(?!<\/a>)[^])*Your data and privacy<\/a>/);
     expect(html).toContain("Delete my account");
   });
 
