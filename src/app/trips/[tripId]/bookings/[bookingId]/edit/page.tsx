@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { getBookingForMember } from "@/lib/bookings";
 import { valuesFromBooking } from "@/lib/booking-form-state";
 import { timeZonePlace } from "@/lib/trip-options";
@@ -22,7 +23,9 @@ async function EditBookingContent({ params }: { params: Params }) {
     getTripForMember(tripId, user.id),
     getBookingForMember(tripId, bookingId, user.id),
   ]);
-  if (!trip || !booking) notFound();
+  if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/bookings`);
+  if (!booking) notFound();
 
   return (
     <>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, exists, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, notExists, or, sql, type AnyColumn } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { user } from "@/db/auth-schema";
@@ -112,6 +112,24 @@ export function isMemberOf(tripId: string, userId: string) {
   );
 }
 
+// True when the trip's last day has not passed in its own time zone at `now`: the database's
+// side of isTripOver. For a statement already on the trip row.
+export function notOverYet(columns: { endDate: AnyColumn; timeZone: AnyColumn }, now: Date) {
+  return sql`${columns.endDate} >= (${now.toISOString()}::timestamptz at time zone ${columns.timeZone})::date`;
+}
+
+// True when the trip exists and is not over. Goes beside isMemberOf in every plan writer,
+// never inside it: costs, payments and people stay open after the trip.
+export function planOpen(tripId: string, now: Date = new Date()) {
+  const open = alias(trip, "open_trip");
+  return exists(
+    db
+      .select({ one: open.id })
+      .from(open)
+      .where(and(eq(open.id, tripId), notOverYet(open, now))),
+  );
+}
+
 // True when the idea is not on the schedule yet. Scheduled ideas leave the Ideas tab, and
 // only an idea that is not scheduled can be added to the schedule or moved back.
 export const notScheduled = notExists(
@@ -205,6 +223,7 @@ export async function createIdea(
   tripId: string,
   userId: string,
   input: IdeaInput,
+  now: Date = new Date(),
 ): Promise<string | null> {
   const id = crypto.randomUUID();
   const cost = input.costPerPerson;
@@ -232,7 +251,7 @@ export async function createIdea(
           updatedAt: sql<Date>`now()`.as("updated_at"),
         })
         .from(trip)
-        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
+        .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId), planOpen(tripId, now))),
     )
     .returning({ id: idea.id });
   return inserted[0]?.id ?? null;
@@ -246,6 +265,7 @@ export async function updateIdea(
   ideaId: string,
   userId: string,
   input: IdeaInput,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const cost = input.costPerPerson;
   const updated = await db
@@ -269,6 +289,7 @@ export async function updateIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         mayChange(userId),
       ),
     )
@@ -282,6 +303,7 @@ export async function deleteIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const deleted = await db
     .delete(idea)
@@ -290,6 +312,7 @@ export async function deleteIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         mayChange(userId),
       ),
     )
@@ -309,11 +332,14 @@ export async function setVote(
   ideaId: string,
   userId: string,
   choice: 1 | -1,
+  now: Date = new Date(),
 ): Promise<VoteResult | null> {
+  // One condition for all three statements: a refused vote also reads nothing back.
   const ideaInTrip = and(
     eq(idea.id, ideaId),
     eq(idea.tripId, tripId),
     isMemberOf(tripId, userId),
+    planOpen(tripId, now),
   );
   const removed = await db
     .delete(ideaVote)
@@ -356,6 +382,7 @@ export async function approveIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(idea)
@@ -365,6 +392,7 @@ export async function approveIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         isNull(idea.approvedAt),
       ),
     )
@@ -378,6 +406,7 @@ export async function unapproveIdea(
   tripId: string,
   ideaId: string,
   userId: string,
+  now: Date = new Date(),
 ): Promise<boolean> {
   const updated = await db
     .update(idea)
@@ -387,6 +416,7 @@ export async function unapproveIdea(
         eq(idea.id, ideaId),
         eq(idea.tripId, tripId),
         isMemberOf(tripId, userId),
+        planOpen(tripId, now),
         sql`${idea.approvedAt} is not null`,
         notScheduled,
       ),

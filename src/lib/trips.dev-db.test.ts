@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { dayFromToday } from "@/test/days";
 
 // Runs the privacy layer against the real dev database, with made-up people and trips
 // that are deleted afterwards. Run with: npm.cmd run test:dev-db
@@ -25,8 +26,8 @@ const OUTSIDER = `${ID_PREFIX}outsider-${RUN}`;
 
 const input = {
   name: "Hội An long weekend",
-  startDate: "2027-03-12",
-  endDate: "2027-03-15",
+  startDate: dayFromToday(10),
+  endDate: dayFromToday(13),
   timeZone: "Asia/Ho_Chi_Minh",
   currency: "VND",
   destination: null,
@@ -138,8 +139,8 @@ describe("privacy layer on the dev database", () => {
 
     const edited = {
       name: "Đà Nẵng instead",
-      startDate: "2027-04-01",
-      endDate: "2027-04-01",
+      startDate: dayFromToday(20),
+      endDate: dayFromToday(20),
       timeZone: "Asia/Manila",
       currency: "PHP",
       destination: null,

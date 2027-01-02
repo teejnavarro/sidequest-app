@@ -1190,3 +1190,43 @@ details can't be opened again and everyone types theirs in once more.
   Production only.
 - After the merge, open one of your own payment details on the live site and tap "Save details".
 - Never paste a key in a chat.
+
+## Chapter 25: Closing a trip
+
+### The problem
+
+After a trip, the plan is history. Nobody should be able to move a dinner or delete a booking by accident
+weeks later, while the costs still need settling. So from the day after the last day, the plan and the
+trip's details can be read but not changed. Costs, payments and people work as before.
+
+### Hiding a button is not protection
+
+The finished trip has no "Add" or "Edit" buttons. That is only politeness. A page left open on someone's
+phone still has its old buttons, and anyone can send the same request without using the page at all. So the
+server refuses the change itself. The screens just stop offering what would be refused.
+
+### The rule sits in the same statement as the save
+
+The app could first ask "is the trip over?" and then save. But the answer can change between the two, for
+example at midnight. Instead every save says in one statement: change this, only if you are in the trip and
+the trip is not over. The database checks and writes together, and if the rule fails, nothing is written.
+Only then does the app ask why, so it can say "This trip is over". Someone who isn't in the trip is never
+told that.
+
+### Today depends on where you are
+
+On Wednesday morning in Manila, it is still Tuesday in Los Angeles. A trip ends when the day after its last
+day begins in the trip's own time zone, not in yours and not the server's. That is why each trip stores a
+time zone. The same rule is written twice, once for the screens and once for the database, and a test
+checks that both agree one second before midnight and at midnight, for every zone in the list.
+
+### A way back
+
+A wrong end date, or a trip that ran longer, would lock the plan for good. So the owner can move the last
+day, and only later. Move it to today or later and everyone can change the plan again.
+
+### Your action items
+
+- Before the merge, on the staging site: open a trip that is over, look at all four tabs and Trip settings,
+  move the last day to today, add an idea, then set the last day back to yesterday on Edit trip.
+- After the merge, open a finished trip on the live site, see the note, and add one cost to it.

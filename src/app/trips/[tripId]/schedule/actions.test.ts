@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addToScheduleAction, moveItemToDayAction, moveScheduleItemAction, removeScheduleItemAction } from "./actions";
 import { emptyScheduleValues } from "@/lib/schedule-form-state";
 
@@ -34,6 +34,11 @@ const initial = { errors: {}, values: emptyScheduleValues };
 const LIST = "redirect:/trips/trip-1/schedule";
 const DAY_9 = "redirect:/trips/trip-1/schedule#day-2027-05-09";
 
+const OVER = "This trip is over, so the plan can't be changed.";
+
+const trip = { id: "trip-1", startDate: "2027-05-08", endDate: "2027-05-10", timeZone: "Asia/Ho_Chi_Minh" };
+const finishedTrip = { ...trip, startDate: "2026-12-20", endDate: "2026-12-30" };
+
 const newItem = {
   kind: "new",
   ideaId: "",
@@ -53,11 +58,14 @@ function formWith(fields: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends, so it is running unless a test says so.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.redirect.mockImplementation((url: string) => {
     throw new Error(`redirect:${url}`);
   });
   mocks.getCurrentUser.mockResolvedValue({ id: "u1", name: "Maya", image: null });
-  mocks.getTripForMember.mockResolvedValue({ id: "trip-1", startDate: "2027-05-08", endDate: "2027-05-10" });
+  mocks.getTripForMember.mockResolvedValue(trip);
   mocks.addIdeaToSchedule.mockResolvedValue("item-1");
   mocks.addNewItem.mockResolvedValue("item-1");
   mocks.getScheduleItemForMember.mockResolvedValue({
@@ -69,6 +77,51 @@ beforeEach(() => {
   mocks.moveScheduleItem.mockResolvedValue(true);
   mocks.removeScheduleItem.mockResolvedValue(true);
   mocks.setScheduleItemDay.mockResolvedValue(true);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// Each answer comes back before anything is redrawn, so the page keeps what was typed.
+describe("on a trip that is over", () => {
+  const item = { tripId: "trip-1", itemId: "item-1" };
+  const add = (fields: Record<string, string>) => addToScheduleAction(initial, formWith({ ...fields, tripId: "trip-1" }));
+  const move = () => moveScheduleItemAction(initial, formWith({ ...newItem, ...item }));
+  const drag = () => moveItemToDayAction("trip-1", "item-1", "2027-05-09");
+
+  it.each([
+    ["adding", () => add(newItem), { errors: { form: OVER }, values: newItem }],
+    ["moving", move, { errors: { form: OVER }, values: newItem }],
+    ["dragging", drag, { error: OVER }],
+  ])("says so when %s to a day that left the trip when its dates changed", async (_label, run, answer) => {
+    mocks.getTripForMember.mockResolvedValue(finishedTrip);
+    mocks.getScheduleItemForMember.mockResolvedValue(null); // someone removed it before the trip ended
+    await expect(run()).resolves.toEqual(answer);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["adding a new item", () => add(newItem), { errors: { form: OVER }, values: newItem }],
+    ["scheduling an idea", () => add(ideaItem), { errors: { form: OVER }, values: ideaItem }],
+    ["moving", move, { errors: { form: OVER }, values: newItem }],
+    ["dragging", drag, { error: OVER }],
+  ])("says so when the trip ended just before the save, %s", async (_label, run, answer) => {
+    mocks.getTripForMember.mockResolvedValueOnce(trip).mockResolvedValue(finishedTrip);
+    mocks.addNewItem.mockResolvedValue(null);
+    mocks.addIdeaToSchedule.mockResolvedValue(null);
+    mocks.moveScheduleItem.mockResolvedValue(false);
+    mocks.setScheduleItemDay.mockResolvedValue(false);
+    await expect(run()).resolves.toEqual(answer);
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("says so after removing an item was refused", async () => {
+    mocks.getTripForMember.mockResolvedValue(finishedTrip);
+    mocks.removeScheduleItem.mockResolvedValue(false);
+    await expect(removeScheduleItemAction({}, formWith(item))).resolves.toEqual({ error: OVER });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
 });
 
 describe("addToScheduleAction", () => {
@@ -225,7 +278,7 @@ describe("moveScheduleItemAction", () => {
   it("changes nothing when the person is not in the trip or the item is not found", async () => {
     mocks.getTripForMember.mockResolvedValue(null);
     await expect(moveScheduleItemAction(initial, form())).rejects.toThrow(LIST);
-    mocks.getTripForMember.mockResolvedValue({ id: "trip-1", startDate: "2027-05-08", endDate: "2027-05-10" });
+    mocks.getTripForMember.mockResolvedValue(trip);
     mocks.getScheduleItemForMember.mockResolvedValue(null);
     await expect(moveScheduleItemAction(initial, form())).rejects.toThrow(LIST);
     expect(mocks.moveScheduleItem).not.toHaveBeenCalled();
@@ -294,6 +347,8 @@ describe("removeScheduleItemAction", () => {
   it("ends at the schedule when the item is not found or already gone", async () => {
     mocks.getScheduleItemForMember.mockResolvedValue(null);
     mocks.removeScheduleItem.mockResolvedValue(false);
+    await expect(removeScheduleItemAction(none, form())).rejects.toThrow(LIST);
+    mocks.getTripForMember.mockResolvedValue(null); // a stranger
     await expect(removeScheduleItemAction(none, form())).rejects.toThrow(LIST);
     expect(mocks.revalidatePath).toHaveBeenCalled();
   });

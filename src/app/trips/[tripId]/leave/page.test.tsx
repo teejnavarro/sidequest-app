@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LeaveTripPage from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -23,6 +23,15 @@ vi.mock("@/components/confirm-form", () => ({
   ),
 }));
 
+const trip = {
+  id: "trip-1",
+  name: "Saigon barkada",
+  startDate: "2027-05-08",
+  endDate: "2027-05-10",
+  timeZone: "Asia/Ho_Chi_Minh",
+  ownerId: "owner",
+};
+
 const props = {
   params: Promise.resolve({ tripId: "trip-1" }),
 } as Parameters<typeof LeaveTripPage>[0];
@@ -37,8 +46,15 @@ async function renderContent() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u2", name: "Ben", image: null });
-  mocks.getTripForMember.mockResolvedValue({ id: "trip-1", name: "Saigon barkada", ownerId: "owner" });
+  mocks.getTripForMember.mockResolvedValue(trip);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Leave trip page", () => {
@@ -51,7 +67,7 @@ describe("Leave trip page", () => {
   it("shows not found to a stranger and to the owner", async () => {
     mocks.getTripForMember.mockResolvedValue(null);
     await expect(renderContent()).rejects.toThrow("not-found");
-    mocks.getTripForMember.mockResolvedValue({ id: "trip-1", name: "Saigon barkada", ownerId: "u2" });
+    mocks.getTripForMember.mockResolvedValue({ ...trip, ownerId: "u2" });
     await expect(renderContent()).rejects.toThrow("not-found");
     expect(mocks.getTripForMember).toHaveBeenCalledWith("trip-1", "u2");
   });
@@ -71,7 +87,7 @@ describe("Leave trip page", () => {
   });
 
   it("wraps a long trip name in the question instead of widening the page", async () => {
-    mocks.getTripForMember.mockResolvedValue({ id: "trip-1", name: "W".repeat(60), ownerId: "owner" });
+    mocks.getTripForMember.mockResolvedValue({ ...trip, name: "W".repeat(60) });
     const out = renderToStaticMarkup(await renderContent());
     expect(out).toMatch(/<h2 [^>]*class="[^"]*\bwrap-anywhere\b[^"]*">Leave W{60}\?<\/h2>/);
   });

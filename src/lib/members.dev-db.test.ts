@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { dayFromToday } from "@/test/days";
 
 // Runs the "who is still in the trip" rules (left_at) against the real dev database, with
 // made-up people and trips that are deleted afterwards. Run with: npm.cmd run test:dev-db
@@ -26,8 +27,8 @@ const OWNER_TWO = `${ID_PREFIX}owner-two-${RUN}`;
 
 const tripInput = {
   name: "Cebu long weekend",
-  startDate: "2027-03-12",
-  endDate: "2027-03-15",
+  startDate: dayFromToday(10),
+  endDate: dayFromToday(13),
   timeZone: "Asia/Manila",
   currency: "PHP",
   destination: null,

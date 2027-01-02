@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { validateIdeaInput } from "@/lib/idea-input";
 import type { IdeaFormState, IdeaFormValues } from "@/lib/idea-form-state";
+import { isPlanLocked } from "@/lib/plan-lock";
+import { PLAN_LOCKED } from "@/lib/trip-dates";
 import {
   approveIdea,
   createIdea,
@@ -58,7 +60,8 @@ export async function createIdeaAction(
 
   try {
     // A person who is not in the trip adds nothing; the same redirect follows either way.
-    await createIdea(tripId, user.id, result.value);
+    const id = await createIdea(tripId, user.id, result.value);
+    if (!id && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
   } catch {
     return { errors: { form: SAVE_FAILED }, values };
   }
@@ -84,7 +87,8 @@ export async function updateIdeaAction(
 
   try {
     // Changing nothing (not yours, not found) ends in the same place as success.
-    await updateIdea(tripId, ideaId, user.id, result.value);
+    const saved = await updateIdea(tripId, ideaId, user.id, result.value);
+    if (!saved && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
   } catch {
     return { errors: { form: SAVE_FAILED }, values };
   }
@@ -108,7 +112,8 @@ export async function deleteIdeaAction(
   if (ideaId === "") redirect(listAddress(tripId));
 
   try {
-    await deleteIdea(tripId, ideaId, user.id);
+    const deleted = await deleteIdea(tripId, ideaId, user.id);
+    if (!deleted && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
   } catch {
     return { error: "Couldn't delete the idea. Please try again." };
   }
@@ -135,7 +140,8 @@ export async function voteAction(formData: FormData): Promise<VoteActionResult> 
 
   try {
     const result = await setVote(tripId, ideaId, user.id, choice === "up" ? 1 : -1);
-    return result ?? { error: VOTE_FAILED };
+    if (result) return result;
+    return { error: (await isPlanLocked(tripId, user.id)) ? PLAN_LOCKED : VOTE_FAILED };
   } catch {
     return { error: VOTE_FAILED };
   }
@@ -147,15 +153,16 @@ const APPROVE_FAILED = "Couldn't approve the idea. Please try again.";
 const MOVE_BACK_FAILED = "Couldn't move the idea back. Please try again.";
 
 // Approve and Move back: any member. A false result (not a member, already done, no such
-// idea) changes nothing and says nothing; the page redraws either way. Only a failed save
-// (the database could not be reached) shows a message.
+// idea) changes nothing and says nothing; the page redraws either way. A trip that is over,
+// or a failed save (the database could not be reached), shows a message.
 export async function approveAction(_prev: ApproveState, formData: FormData): Promise<ApproveState> {
   const user = await getCurrentUser();
   const tripId = readId(formData, "tripId");
   const ideaId = readId(formData, "ideaId");
   if (tripId === "" || ideaId === "") return {};
   try {
-    await approveIdea(tripId, ideaId, user.id);
+    const done = await approveIdea(tripId, ideaId, user.id);
+    if (!done && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
   } catch {
     return { error: APPROVE_FAILED };
   }
@@ -169,7 +176,8 @@ export async function moveBackAction(_prev: ApproveState, formData: FormData): P
   const ideaId = readId(formData, "ideaId");
   if (tripId === "" || ideaId === "") return {};
   try {
-    await unapproveIdea(tripId, ideaId, user.id);
+    const done = await unapproveIdea(tripId, ideaId, user.id);
+    if (!done && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
   } catch {
     return { error: MOVE_BACK_FAILED };
   }

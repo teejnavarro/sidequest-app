@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember } from "@/lib/trips";
+import { isTripOverAt } from "@/lib/trip-dates";
 import { getScheduleItemForMember } from "@/lib/schedule";
 import { RemoveItemForm } from "@/components/remove-item-form";
 import { TaskBand, TaskBandLoading } from "@/components/task-band";
@@ -21,7 +22,9 @@ async function DeleteItemContent({ params }: { params: Params }) {
     getTripForMember(tripId, user.id),
     getScheduleItemForMember(tripId, itemId, user.id),
   ]);
-  if (!trip || !item || item.fromIdea) notFound();
+  if (!trip) notFound();
+  if (isTripOverAt(trip, new Date())) redirect(`/trips/${trip.id}/schedule`);
+  if (!item || item.fromIdea) notFound();
 
   return (
     <>

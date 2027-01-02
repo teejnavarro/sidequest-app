@@ -3,10 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
-import { validateTripInput } from "@/lib/trip-input";
-import type { TripFormState, TripFormValues } from "@/lib/trip-form-state";
+import { validateLastDay, validateTripInput } from "@/lib/trip-input";
+import type { LastDayFormState, TripFormState, TripFormValues } from "@/lib/trip-form-state";
+import { formatTripRange, isTripOverAt } from "@/lib/trip-dates";
 import type { MemberFormState } from "@/lib/member-form-state";
-import { createTrip, deleteTripForOwner, leaveTrip, updateTripForMember } from "@/lib/trips";
+import {
+  createTrip,
+  deleteTripForOwner,
+  extendFinishedTrip,
+  getTripForMember,
+  leaveTrip,
+  updateTripForMember,
+} from "@/lib/trips";
 
 // Only these six fields are ever read from the form. Anything else a visitor
 // adds (an ownerId, say) is never looked at.
@@ -79,9 +87,53 @@ export async function updateTripAction(
     return { errors: { form: "We couldn't find that trip." }, values };
   }
 
+  if (saved === "over") {
+    // Wanted redraw: the same address now shows Trip settings.
+    revalidatePath(`/trips/${tripId}`, "layout");
+    redirect(`/trips/${tripId}/edit`);
+  }
+
   revalidatePath("/trips");
   revalidatePath(`/trips/${tripId}`, "layout");
   redirect(`/trips/${tripId}/schedule`);
+}
+
+// Moves the last day of a trip that is over. Only tripId and endDate are read; who may do it,
+// and whether it still applies, is decided in extendFinishedTrip. A save that no longer applies
+// reloads the edit address, which then shows what is true now.
+export async function extendTripAction(
+  _prev: LastDayFormState,
+  formData: FormData,
+): Promise<LastDayFormState> {
+  const user = await getCurrentUser();
+
+  const text = (key: string) => {
+    const field = formData.get(key);
+    return typeof field === "string" ? field : "";
+  };
+  const tripId = text("tripId");
+  const value = text("endDate");
+  if (tripId === "") redirect("/trips");
+
+  const result = validateLastDay(value);
+  if (!result.ok) return { error: result.error, value };
+
+  let moved: boolean;
+  try {
+    moved = await extendFinishedTrip(tripId, user.id, result.date);
+    if (!moved) {
+      const trip = await getTripForMember(tripId, user.id);
+      if (trip && trip.ownerId === user.id && isTripOverAt(trip, new Date()) && result.date <= trip.endDate) {
+        return { error: `Pick a day after ${formatTripRange(trip.endDate, trip.endDate)}.`, value };
+      }
+    }
+  } catch {
+    return { formError: "Couldn't save the trip. Please try again.", value };
+  }
+
+  if (moved) revalidatePath("/trips");
+  revalidatePath(`/trips/${tripId}`, "layout");
+  redirect(`/trips/${tripId}/${moved ? "schedule" : "edit"}`); // keep outside try/catch
 }
 
 export type DeleteTripState = { error?: string };

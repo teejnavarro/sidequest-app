@@ -74,12 +74,26 @@ export function todayInZone(timeZone: string, now: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+// A trip is over from the day after its last day: from then on its plan and details can be
+// read but not changed. Both are calendar days ("YYYY-MM-DD"), which sort as plain text.
+export function isTripOver(endDate: string, today: string): boolean {
+  return today > endDate;
+}
+
+// The same, at a given moment, by the trip's own time zone.
+export function isTripOverAt(trip: { endDate: string; timeZone: string }, now: Date): boolean {
+  return isTripOver(trip.endDate, todayInZone(trip.timeZone, now));
+}
+
+// What a refused plan change says.
+export const PLAN_LOCKED = "This trip is over, so the plan can't be changed.";
+
 // The small tag on a trip: "In 12 days", "Tomorrow", "Day 2 of 4", "Today" (a one-day
 // trip), or "Trip's over". All three arguments are calendar days ("YYYY-MM-DD").
 export function tripTimeLabel(start: string, end: string, today: string): string {
   const untilStart = daysBetween(today, start);
   if (untilStart > 0) return untilStart === 1 ? "Tomorrow" : `In ${untilStart} days`;
-  if (daysBetween(today, end) < 0) return "Trip's over";
+  if (isTripOver(end, today)) return "Trip's over";
   if (start === end) return "Today";
   return `Day ${daysBetween(start, today) + 1} of ${daysBetween(start, end) + 1}`;
 }

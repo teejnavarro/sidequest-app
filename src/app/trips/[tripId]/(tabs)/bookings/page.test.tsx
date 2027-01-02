@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BookingsPage from "./page";
 
 const mocks = vi.hoisted(() => ({
@@ -32,12 +32,28 @@ async function render() {
   return renderToStaticMarkup(await run(content.props));
 }
 
+const trip = {
+  id: "trip-1",
+  ownerId: "owner",
+  currency: "PHP",
+  startDate: "2027-05-08",
+  endDate: "2027-05-11",
+  timeZone: "Asia/Ho_Chi_Minh",
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends, so it is running unless a test says so.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
-  mocks.getTripForMember.mockResolvedValue({ id: "trip-1", ownerId: "owner", currency: "PHP" });
+  mocks.getTripForMember.mockResolvedValue(trip);
   mocks.listBookingsForMember.mockResolvedValue([]);
   mocks.listScheduleForMember.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 // The trip layout's check does not protect this page, so the page must check for itself (P8).
@@ -74,5 +90,48 @@ describe("Bookings tab", () => {
     const html = await render();
     expect(html).toContain("No bookings yet");
     expect(html).not.toContain("Estimated trip cost");
+  });
+});
+
+describe("Bookings tab of a trip that is over", () => {
+  const LOCK_NOTE = "This trip is over, so the plan can&#x27;t be changed. You can still add and edit costs.";
+  const stay = {
+    id: "booking-1",
+    kind: "stay",
+    name: "Lagoon View Cottages",
+    link: null,
+    address: null,
+    checkIn: { day: "2027-05-08", time: null },
+    checkOut: { day: "2027-05-09", time: null },
+    nights: 1,
+    reference: null,
+    notes: null,
+    pricePerPerson: null,
+    priceCurrency: null,
+    updatedBy: "Maya",
+    createdAt: new Date("2027-01-01T00:00:00Z"),
+    logged: null,
+  };
+
+  beforeEach(() => {
+    // Midnight in Ho Chi Minh City after the last day; still May 11 in UTC.
+    vi.setSystemTime(new Date("2027-05-11T17:00:00Z"));
+  });
+
+  it("keeps the links to costs and offers no way to add or edit a booking", async () => {
+    const logged = { costId: "cost-9", amount: 520000, currency: "PHP", paidBy: { firstName: "Migs", isYou: false } };
+    mocks.listBookingsForMember.mockResolvedValue([stay, { ...stay, id: "booking-2", logged }]);
+    const html = await render();
+    expect(html).toContain(LOCK_NOTE);
+    expect(html).toContain('href="/trips/trip-1/costs/new?booking=booking-1"');
+    expect(html).toContain('href="/trips/trip-1/costs/cost-9"');
+    expect(html).not.toContain('href="/trips/trip-1/bookings/');
+  });
+
+  it("says nobody added a booking, without offering to add one", async () => {
+    const html = await render();
+    expect(html).toContain(LOCK_NOTE);
+    expect(html).toContain("Nobody added a flight or stay to this trip.");
+    expect(html).not.toContain('href="/trips/trip-1/bookings/');
   });
 });

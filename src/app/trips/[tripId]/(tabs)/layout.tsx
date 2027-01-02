@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CaretLeft, MapPin, PencilSimple } from "@phosphor-icons/react/dist/ssr";
+import { CaretLeft, GearSix, MapPin, PencilSimple } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { getTripForMember, listTripMembers } from "@/lib/trips";
-import { formatTripRange, todayInZone, tripTimeLabel } from "@/lib/trip-dates";
+import { formatTripRange, isTripOver, todayInZone, tripTimeLabel } from "@/lib/trip-dates";
 import { timeZoneLabel, timeZoneOffset } from "@/lib/trip-options";
 import { Band } from "@/components/band";
 import { FaceFan } from "@/components/face-fan";
@@ -37,11 +37,10 @@ async function TripShell({
     ? (timeZoneOffset(trip.timeZone, trip.startDate) ?? timeZoneLabel(trip.timeZone, trip.startDate))
     : timeZoneLabel(trip.timeZone, trip.startDate);
   // "Today" is the trip's own day, so it is worked out in the trip's time zone.
-  const timeTag = tripTimeLabel(
-    trip.startDate,
-    trip.endDate,
-    todayInZone(trip.timeZone, new Date()),
-  );
+  const today = todayInZone(trip.timeZone, new Date());
+  const timeTag = tripTimeLabel(trip.startDate, trip.endDate, today);
+  const over = isTripOver(trip.endDate, today);
+  const SettingsIcon = over ? GearSix : PencilSimple;
   const going = members.length > 1 ? `${members.length} going` : "Just you so far";
 
   return (
@@ -58,10 +57,10 @@ async function TripShell({
             </Link>
             <Link
               href={`/trips/${trip.id}/edit`}
-              aria-label="Edit trip"
+              aria-label={over ? "Trip settings" : "Edit trip"}
               className="inline-flex size-11 items-center justify-center rounded-full text-band-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-band"
             >
-              <PencilSimple size={20} weight="bold" aria-hidden="true" />
+              <SettingsIcon size={20} weight="bold" aria-hidden="true" />
             </Link>
           </div>
           <h1 className="text-[30px] wrap-anywhere">{trip.name}</h1>

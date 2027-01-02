@@ -51,6 +51,9 @@ function checkDate(raw: unknown, which: "start" | "end"): DateCheck {
   return { ok: true, date: text };
 }
 
+// The last day on its own, checked the way the trip form checks it.
+export const validateLastDay = (raw: unknown): DateCheck => checkDate(raw, "end");
+
 export function validateTripInput(raw: Record<string, unknown>): TripInputResult {
   const errors: TripErrors = {};
 

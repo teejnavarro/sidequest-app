@@ -7,6 +7,8 @@ import { validateBookingInput } from "@/lib/booking-input";
 import type { BookingFormState, BookingFormValues } from "@/lib/booking-form-state";
 import { emptyBookingValues } from "@/lib/booking-form-state";
 import { getCurrentUser } from "@/lib/current-user";
+import { isPlanLocked } from "@/lib/plan-lock";
+import { isTripOverAt, PLAN_LOCKED } from "@/lib/trip-dates";
 import { getTripForMember } from "@/lib/trips";
 
 // Only these named fields are ever read from the form, plus the trip and booking ids. The ids
@@ -49,6 +51,8 @@ export async function createBookingAction(
   const trip = await getTripForMember(tripId, user.id).catch(() => undefined);
   if (trip === null) redirect(listAddress(tripId)); // keep outside try/catch
   if (trip === undefined) return { errors: { form: SAVE_FAILED }, values: readValues(formData) };
+  // Before the fields are checked: after a date change the chosen days may have left the trip.
+  if (isTripOverAt(trip, new Date())) return { errors: { form: PLAN_LOCKED }, values: readValues(formData) };
 
   const values = readValues(formData);
   const result = validateBookingInput(values, trip);
@@ -58,6 +62,7 @@ export async function createBookingAction(
   try {
     // A person who is not in the trip adds nothing; the same redirect follows either way.
     id = await createBooking(tripId, user.id, result.value);
+    if (!id && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
   } catch {
     return { errors: { form: SAVE_FAILED }, values };
   }
@@ -82,6 +87,8 @@ export async function updateBookingAction(
   const trip = await getTripForMember(tripId, user.id).catch(() => undefined);
   if (trip === null) redirect(listAddress(tripId)); // keep outside try/catch
   if (trip === undefined) return { errors: { form: SAVE_FAILED }, values: readValues(formData) };
+  // Before the fields are checked: after a date change the chosen days may have left the trip.
+  if (isTripOverAt(trip, new Date())) return { errors: { form: PLAN_LOCKED }, values: readValues(formData) };
 
   const values = readValues(formData);
   const result = validateBookingInput(values, trip);
@@ -89,7 +96,8 @@ export async function updateBookingAction(
 
   try {
     // Changing nothing (not found, not a member) ends in the same place as success.
-    await updateBooking(tripId, bookingId, user.id, result.value);
+    const saved = await updateBooking(tripId, bookingId, user.id, result.value);
+    if (!saved && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
   } catch {
     return { errors: { form: SAVE_FAILED }, values };
   }
@@ -112,7 +120,8 @@ export async function deleteBookingAction(
   if (bookingId === "") redirect(listAddress(tripId));
 
   try {
-    await deleteBooking(tripId, bookingId, user.id);
+    const deleted = await deleteBooking(tripId, bookingId, user.id);
+    if (!deleted && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
   } catch {
     return { error: "Couldn't delete the booking. Please try again." };
   }

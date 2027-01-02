@@ -190,3 +190,21 @@ describe("the Schedule tab", () => {
     expect(await render()).not.toContain("Needs a new day");
   });
 });
+
+describe("the Schedule tab of a trip that is over", () => {
+  it("shows the items as plain rows that can't be opened or dragged, and no Add to schedule", async () => {
+    // Midnight in Ho Chi Minh City after the last day; still May 11 in UTC.
+    vi.setSystemTime(new Date("2027-05-11T17:00:00Z"));
+    mocks.listScheduleForMember.mockResolvedValue([
+      item("Night market", "2027-05-08", "morning"),
+      item("Left behind", "2027-05-20", "morning"), // in "Needs a new day"
+    ]);
+    const html = await render();
+    expect(html).toContain("This trip is over, so the plan can&#x27;t be changed. You can still add and edit costs.");
+    expect(html).toContain("Night market");
+    expect(html).toContain("Left behind");
+    expect(html).not.toContain('href="/trips/trip-1/schedule/'); // the Move pages and Add to schedule
+    expect(html).not.toContain("data-drag-item");
+    expect(html).not.toContain("data-drop-day");
+  });
+});

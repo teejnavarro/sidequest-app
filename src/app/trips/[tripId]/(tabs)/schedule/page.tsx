@@ -9,8 +9,9 @@ import { listScheduleForMember, type ScheduleListItem } from "@/lib/schedule";
 import { listBookingsForMember } from "@/lib/bookings";
 import { mergeDay, scheduleRowsFor, type BookingRow } from "@/lib/booking-schedule";
 import { tripDays, whenLabel } from "@/lib/schedule-options";
-import { todayInZone } from "@/lib/trip-dates";
+import { isTripOver, todayInZone } from "@/lib/trip-dates";
 import { DragHandle } from "@/components/drag-handle";
+import { PlanLockedNote } from "@/components/plan-locked-note";
 import { ScrollToToday } from "@/components/scroll-to-today";
 import {
   cardClass,
@@ -24,29 +25,50 @@ import {
 export const metadata: Metadata = { title: "Schedule | Sidequest" };
 
 // One row: when, what, and the quiet line under it. The row opens the Move page; the grip
-// beside it drags the item to another day (left out when there is no other day to go to).
-function ItemRow({ item, tripId, canDrag }: { item: ScheduleListItem; tripId: string; canDrag: boolean }) {
+// beside it drags the item to another day (left out when there is no other day to go to). With
+// `locked` (the trip is over) the row is only text: nothing to open or drag.
+function ItemRow({
+  item,
+  tripId,
+  canDrag,
+  locked,
+}: {
+  item: ScheduleListItem;
+  tripId: string;
+  canDrag: boolean;
+  locked: boolean;
+}) {
+  const grid = "grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-2.5";
+  const content = (
+    <>
+      <span className="text-[13px] font-bold text-blue-text tabular-nums">
+        {whenLabel(item.slot, item.time)}
+      </span>
+      <span className="text-[15px] font-bold wrap-anywhere">{item.name}</span>
+      <span className="col-start-2 text-xs text-muted wrap-anywhere">
+        {item.fromIdea ? (
+          <>
+            <Lightbulb size={14} weight="bold" aria-hidden="true" className="mr-1 inline align-text-bottom" />
+            From ideas ·{" "}
+          </>
+        ) : item.notes ? (
+          <span className="block whitespace-pre-line">{item.notes}</span>
+        ) : null}
+        Last changed by {item.updatedBy.firstName}
+      </span>
+    </>
+  );
+  if (locked) {
+    return (
+      <li className="border-t border-line first:border-t-0">
+        <div className={grid}>{content}</div>
+      </li>
+    );
+  }
   return (
     <li data-drag-item className={`border-t border-line first:border-t-0 ${canDrag ? "grid grid-cols-[minmax(0,1fr)_auto]" : ""}`}>
-      <Link
-        href={`/trips/${tripId}/schedule/${item.id}/edit`}
-        className={`grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 py-2.5 ${focusRing}`}
-      >
-        <span className="text-[13px] font-bold text-blue-text tabular-nums">
-          {whenLabel(item.slot, item.time)}
-        </span>
-        <span className="text-[15px] font-bold wrap-anywhere">{item.name}</span>
-        <span className="col-start-2 text-xs text-muted wrap-anywhere">
-          {item.fromIdea ? (
-            <>
-              <Lightbulb size={14} weight="bold" aria-hidden="true" className="mr-1 inline align-text-bottom" />
-              From ideas ·{" "}
-            </>
-          ) : item.notes ? (
-            <span className="block whitespace-pre-line">{item.notes}</span>
-          ) : null}
-          Last changed by {item.updatedBy.firstName}
-        </span>
+      <Link href={`/trips/${tripId}/schedule/${item.id}/edit`} className={`${grid} ${focusRing}`}>
+        {content}
       </Link>
       {canDrag ? <DragHandle tripId={tripId} itemId={item.id} day={item.day} /> : null}
     </li>
@@ -86,6 +108,7 @@ function DayCard({
   tripId,
   dropDay,
   canDrag,
+  locked,
 }: {
   id?: string;
   title: string;
@@ -96,6 +119,7 @@ function DayCard({
   tripId: string;
   dropDay?: string;
   canDrag: boolean;
+  locked: boolean;
 }) {
   const entries = mergeDay(items, rows);
   return (
@@ -113,7 +137,7 @@ function DayCard({
         <ul>
           {entries.map((entry) =>
             entry.type === "item" ? (
-              <ItemRow key={entry.item.id} item={entry.item} tripId={tripId} canDrag={canDrag} />
+              <ItemRow key={entry.item.id} item={entry.item} tripId={tripId} canDrag={canDrag} locked={locked} />
             ) : (
               <BookingRowItem key={entry.row.key} row={entry.row} tripId={tripId} />
             ),
@@ -146,12 +170,14 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
     days.map((day) => day.day),
   );
   const today = todayInZone(trip.timeZone, new Date());
+  const locked = isTripOver(trip.endDate, today);
   const todayIsTripDay = days.some((day) => day.day === today);
   const tripDaySet = new Set(days.map((day) => day.day));
   const needsNewDay = items.filter((item) => !tripDaySet.has(item.day));
 
   return (
     <main className={`${screenClass} flex-1`}>
+      {locked ? <PlanLockedNote /> : null}
       {days.map((day) => (
         <DayCard
           key={day.day}
@@ -162,16 +188,19 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
           items={items.filter((item) => item.day === day.day)}
           rows={bookingRows.filter((row) => row.day === day.day)}
           tripId={tripId}
-          dropDay={day.day}
+          dropDay={locked ? undefined : day.day}
           canDrag={days.length > 1}
+          locked={locked}
         />
       ))}
-      {needsNewDay.length > 0 ? <DayCard title="Needs a new day" items={needsNewDay} tripId={tripId} canDrag /> : null}
+      {needsNewDay.length > 0 ? <DayCard title="Needs a new day" items={needsNewDay} tripId={tripId} canDrag locked={locked} /> : null}
 
-      <Link href={`/trips/${tripId}/schedule/add`} className={`${primaryButton} w-full`}>
-        <CalendarPlus size={20} weight="bold" aria-hidden="true" />
-        Add to schedule
-      </Link>
+      {locked ? null : (
+        <Link href={`/trips/${tripId}/schedule/add`} className={`${primaryButton} w-full`}>
+          <CalendarPlus size={20} weight="bold" aria-hidden="true" />
+          Add to schedule
+        </Link>
+      )}
       {todayIsTripDay ? <ScrollToToday day={today} /> : null}
     </main>
   );

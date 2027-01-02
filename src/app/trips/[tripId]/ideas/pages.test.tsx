@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddIdeaPage from "./new/page";
 import EditIdeaPage from "./[ideaId]/edit/page";
 import DeleteIdeaPage from "./[ideaId]/delete/page";
@@ -43,7 +43,15 @@ async function run(page: (props: never) => unknown, ideaId?: string) {
   return renderToStaticMarkup(await render(content.props)).replaceAll("&quot;", '"');
 }
 
-const trip = { id: "trip-1", name: "Hội An long weekend", currency: "VND", ownerId: "owner" };
+const trip = {
+  id: "trip-1",
+  name: "Hội An long weekend",
+  startDate: "2027-03-12",
+  endDate: "2027-03-15",
+  timeZone: "Asia/Ho_Chi_Minh",
+  currency: "VND",
+  ownerId: "owner",
+};
 
 const idea = (extra = {}) => ({
   id: "idea-1",
@@ -63,9 +71,16 @@ const idea = (extra = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Before the trip ends: these pages are for a running trip.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
   mocks.getCurrentUserForPage.mockResolvedValue({ id: "u1", name: "Maya", image: null });
   mocks.getTripForMember.mockResolvedValue(trip);
   mocks.getIdeaForMember.mockResolvedValue(idea());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("Add an idea page", () => {
