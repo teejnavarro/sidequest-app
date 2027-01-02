@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Manrope } from "next/font/google";
 import { OfflineStart } from "@/components/offline/offline-start";
+import { INSTALL_SCRIPT } from "@/lib/install";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -29,6 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Can't wait for React: Android offers to install once, and early. */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         {children}
