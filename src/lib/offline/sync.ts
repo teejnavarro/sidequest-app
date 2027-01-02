@@ -79,10 +79,19 @@ export function createSync(options: Options) {
     listeners.forEach((listener) => listener());
   }
 
+  // Adds a call to the ones waiting for the next run.
+  function keep(start: boolean, openTrips: Iterable<string>) {
+    pending ??= { start: false, openTrips: new Set() };
+    pending.start ||= start;
+    for (const id of openTrips) pending.openTrips.add(id);
+  }
+
   async function once(db: Store, { start, openTrips }: Pending) {
     await db.applyAgeRule(now());
     const state = await db.readState();
     let { eraseCount } = state; // everything later in this run is checked against it
+    // Paused by now, the count may already be the one from after a sign-out's erase.
+    if (paused) return keep(start, openTrips);
     const app = options.installed();
     if (!app && state.personId === null) return;
 
@@ -141,9 +150,7 @@ export function createSync(options: Options) {
 
   // A call made during a run is merged into one follow-up run, never dropped.
   function sync({ start = false, openTrip }: Call): Promise<void> {
-    pending ??= { start: false, openTrips: new Set() };
-    pending.start ||= start;
-    if (openTrip) pending.openTrips.add(openTrip);
+    keep(start, openTrip ? [openTrip] : []);
     if (paused) return Promise.resolve();
     return (running ??= drain());
   }
