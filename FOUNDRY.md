@@ -127,3 +127,9 @@ trip in May 2027.
 - 2027-01-02 - SQ-054 merged as PR #38: from the day after its last day, a trip's plan and details can't be changed; costs, payments and people stay open, and only the owner can move the last day. Merged at the owner's request without the staging phone check. No database change.
 - 2027-01-02 - SQ-053 merged as PR #39: 13 more currencies, for trips and single costs. Merged at the owner's request without the staging phone check. No database change.
 - 2027-01-02 - SQ-055 merged as PR #40: the trip form says so when the chosen last day has already passed. Merged at the owner's request without the staging phone check. No database change.
+- 2027-01-02 - SQ-046 merged as PR #42: trips opened in the installed app open with no internet, and signing out clears them. Checked by the owner on an iPhone on the live site; Android not checked yet. No database change.
+- 2027-01-02 - SQ-047 merged as PR #43: notifications, with a choice of which ones to get. Checked by the owner on staging on an iPhone and an Android phone. Migration 0015 applied to the live database.
+- 2027-01-02 - SQ-048 merged as PR #44: people can send feedback, and the owner answers it from an inbox. The two-person check is still to do. Migration 0016 applied to the live database.
+- 2027-01-02 - SQ-049 merged as PR #45: the "Your data and privacy" page. Merged without the phone check, which the owner does on the live site. No database change.
+- 2027-01-03 - SQ-050 merged as PR #46: the security and privacy check, with a one-page plan for a leak kept privately, and "Why we keep it" and the 18 and older line on the privacy page. Merged without the phone check, which the owner does on the live site. No database change.
+- 2027-01-03 - SQ-051 merged as PR #47: a "Get the app" card on My trips and a line in the menu. Not tried on a real phone yet; the owner does that on the live site. No database change.
