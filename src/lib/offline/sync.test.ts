@@ -112,7 +112,7 @@ function newPhone() {
   }
 
   // A page on this phone: the installed app, or a browser tab.
-  async function page(installed: boolean) {
+  async function page(installed: boolean, store = openPhoneStore) {
     let createSync;
     try {
       ({ createSync } = await import("./sync"));
@@ -120,7 +120,7 @@ function newPhone() {
       return expect.fail(`src/lib/offline/sync.ts can't be loaded: ${error}`);
     }
     const run = createSync({
-      store: openPhoneStore,
+      store,
       fetch,
       now: () => clock.now,
       installed: () => installed,
@@ -142,7 +142,7 @@ function newPhone() {
     asked,
     answers,
     openPhoneStore,
-    app: () => page(true),
+    app: (store?: typeof openPhoneStore) => page(true, store),
     tab: () => page(false),
 
     signedInAs(personId: string, tripIds: string[]) {
@@ -477,6 +477,43 @@ describe("signing out while a save is under way", () => {
     expect(await phone.trips()).toEqual([]);
     app.resume();
     await app.sync({ start: true, openTrip: "t1" });
+    expect(await phone.tripIds()).toEqual(["t1"]);
+  });
+
+  // The run is held just before it reads the phone's state, so it reads it after the erase. Sidequest
+  // still answers that Maya is signed in, as it does until signing out is done.
+  it("writes nothing back when a save had only just started, and does it once it may go on", async () => {
+    phone = await phoneWith("t1");
+    const reading = held();
+    const erased = held();
+    const app = await phone.app(async () => {
+      const store = await phone.openPhoneStore();
+      return {
+        ...store,
+        readState: async () => {
+          reading.release();
+          await erased.until;
+          return store.readState();
+        },
+      };
+    });
+    const saving = app.begin({ start: true, openTrip: "t1" });
+    await reading.until;
+
+    app.pause();
+    const store = await phone.openPhoneStore();
+    await store.eraseEverything();
+    store.close();
+    erased.release();
+    await saving;
+    await quiet();
+    expect(phone.asked).toEqual([]);
+    expect(await phone.trips()).toEqual([]);
+    expect(await phone.person()).toBeNull();
+
+    // Signing out was refused. The new call names no trip, so only the kept one can save it.
+    app.resume();
+    await app.sync({});
     expect(await phone.tripIds()).toEqual(["t1"]);
   });
 });
