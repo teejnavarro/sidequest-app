@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
-import { ChatCircleText, SignOut, Tray, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChatCircleText, DownloadSimple, SignOut, Tray, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { AppIcon } from "@/components/app-icon";
+import { BottomSheet, closeSheet } from "@/components/bottom-sheet";
+import { ChatAppNote } from "@/components/chat-app-note";
+import { InstallStepsSheet } from "@/components/install-steps-sheet";
 import { SignOutForm } from "@/components/sign-out-form";
 import { ThemePicker } from "@/components/theme-picker";
-import { focusRing } from "@/components/ui";
+import { focusRing, quietButton } from "@/components/ui";
+import { useInstallWay } from "@/components/use-install-way";
+import { askToInstall } from "@/lib/install";
 
 const MENU_ID = "account-menu";
 const row = `flex min-h-11 w-full items-center gap-2.5 rounded-field px-2.5 text-[15px] font-bold hover:bg-chip ${focusRing}`;
@@ -15,6 +21,18 @@ const row = `flex min-h-11 w-full items-center gap-2.5 rounded-field px-2.5 text
 export function AccountMenu({ owner, children }: { owner: boolean; children: React.ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const way = useInstallWay();
+  const [sheet, setSheet] = useState<"iphone" | "chat" | null>(null);
+
+  // Next.js keeps a page you leave, so an open sheet is put away with it.
+  useLayoutEffect(() => () => setSheet(null), []);
+
+  function getApp() {
+    // First, so the keyboard's place is back on the face when a sheet remembers it.
+    menu.current?.hidePopover();
+    if (way === "android") askToInstall();
+    else setSheet(way);
+  }
 
   function place() {
     if (!trigger.current || !menu.current) return;
@@ -57,6 +75,12 @@ export function AccountMenu({ owner, children }: { owner: boolean; children: Rea
             <UserCircle size={20} weight="bold" aria-hidden="true" />
             Profile
           </Link>
+          {way ? (
+            <button type="button" onClick={getApp} className={row}>
+              <DownloadSimple size={20} weight="bold" aria-hidden="true" />
+              Get the app
+            </button>
+          ) : null}
           <Link href="/feedback?from=trips" className={row}>
             <ChatCircleText size={20} weight="bold" aria-hidden="true" />
             Send feedback
@@ -76,6 +100,22 @@ export function AccountMenu({ owner, children }: { owner: boolean; children: Rea
           </SignOutForm>
         </div>
       </div>
+      {/* Beside the menu, never inside it: a closed popover hides what it holds. */}
+      {sheet === "iphone" ? <InstallStepsSheet onClose={() => setSheet(null)} /> : null}
+      {sheet === "chat" ? (
+        <BottomSheet label="Get the Sidequest app" onClose={() => setSheet(null)}>
+          <div className="grid gap-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <AppIcon variant="large" />
+              <h2 className="min-w-0 text-[19px]">Get the Sidequest app</h2>
+            </div>
+            <ChatAppNote />
+            <button type="button" onClick={closeSheet} className={`${quietButton} w-full`}>
+              Close
+            </button>
+          </div>
+        </BottomSheet>
+      ) : null}
     </>
   );
 }
