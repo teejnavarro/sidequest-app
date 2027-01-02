@@ -453,6 +453,7 @@ export async function addGuest(
             addedBy: sql<string | null>`${userId}::text`.as("added_by"),
             joinedAt: sql<Date>`now()`.as("joined_at"),
             leftAt: sql<Date | null>`null::timestamp`.as("left_at"),
+            muted: sql<boolean>`false`.as("muted"),
           })
           .from(trip)
           .where(and(eq(trip.id, tripId), isMemberOf(tripId, userId))),
