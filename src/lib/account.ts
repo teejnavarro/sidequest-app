@@ -4,7 +4,15 @@ import type { AnyColumn } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/lib/db";
 import { account, session, user } from "@/db/auth-schema";
-import { cost, payment, paymentAccount, trip, tripMember } from "@/db/trip-schema";
+import {
+  cost,
+  notifySetting,
+  payment,
+  paymentAccount,
+  pushPhone,
+  trip,
+  tripMember,
+} from "@/db/trip-schema";
 import { deleteImages } from "@/lib/blob-store";
 import { getBalancesForMember } from "@/lib/costs";
 import { FORMER_MEMBER_NAME } from "@/lib/display-name";
@@ -106,7 +114,8 @@ export async function getAccountDeletionCheck(userId: string): Promise<DeletionC
 
 // Blanks the account out in one all-or-nothing batch. Statements run in order inside one
 // transaction: the receipt paths are read before the rows that hold them are deleted or
-// cleared. Returns "owns-shared-trips" (and changes nothing) while a shared trip is still theirs.
+// cleared. The person's phones and switches go last, with their muted trips: results are read
+// by position, so new statements are added at the end. Returns "owns-shared-trips" (and changes nothing) while a shared trip is still theirs.
 export async function deleteAccount(userId: string): Promise<"ok" | "owns-shared-trips"> {
   const guard = canDelete(userId);
   const inSoloTrip = inArray(payment.tripId, ownedTripIds(userId, false));
@@ -154,6 +163,10 @@ export async function deleteAccount(userId: string): Promise<"ok" | "owns-shared
       .returning({ id: user.id }),
     db.delete(session).where(and(eq(session.userId, userId), guard)),
     db.delete(account).where(and(eq(account.userId, userId), guard)),
+    db.delete(pushPhone).where(and(eq(pushPhone.userId, userId), guard)),
+    db.delete(notifySetting).where(and(eq(notifySetting.userId, userId), guard)),
+    // Every spot, also in trips they had left: a muted trip is a setting of theirs.
+    db.update(tripMember).set({ muted: false }).where(and(eq(tripMember.userId, userId), guard)),
   ]);
   if (blanked.length === 0) return "owns-shared-trips";
   const paths = [...qr, ...own, ...solo, ...soloPhotos].flatMap((row) => (row.path ? [row.path] : []));
