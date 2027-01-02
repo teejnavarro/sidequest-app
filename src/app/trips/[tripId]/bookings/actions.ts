@@ -7,6 +7,7 @@ import { validateBookingInput } from "@/lib/booking-input";
 import type { BookingFormState, BookingFormValues } from "@/lib/booking-form-state";
 import { emptyBookingValues } from "@/lib/booking-form-state";
 import { getCurrentUser } from "@/lib/current-user";
+import { notifyLater } from "@/lib/notify-later";
 import { isPlanLocked } from "@/lib/plan-lock";
 import { isTripOverAt, PLAN_LOCKED } from "@/lib/trip-dates";
 import { getTripForMember } from "@/lib/trips";
@@ -68,6 +69,7 @@ export async function createBookingAction(
   }
 
   refresh(tripId);
+  if (id) notifyLater({ kind: "bookings", tripId, actorId: user.id, bookingId: id });
   redirect(id ? `${listAddress(tripId)}#booking-${id}` : listAddress(tripId)); // keep outside try/catch
 }
 

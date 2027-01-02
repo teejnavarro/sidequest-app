@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
 import { validateIdeaInput } from "@/lib/idea-input";
 import type { IdeaFormState, IdeaFormValues } from "@/lib/idea-form-state";
+import { notifyLater } from "@/lib/notify-later";
 import { isPlanLocked } from "@/lib/plan-lock";
 import { PLAN_LOCKED } from "@/lib/trip-dates";
 import {
@@ -62,6 +63,7 @@ export async function createIdeaAction(
     // A person who is not in the trip adds nothing; the same redirect follows either way.
     const id = await createIdea(tripId, user.id, result.value);
     if (!id && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
+    if (id) notifyLater({ kind: "ideas", tripId, actorId: user.id, ideaId: id });
   } catch {
     return { errors: { form: SAVE_FAILED }, values };
   }
@@ -163,6 +165,7 @@ export async function approveAction(_prev: ApproveState, formData: FormData): Pr
   try {
     const done = await approveIdea(tripId, ideaId, user.id);
     if (!done && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
+    if (done) notifyLater({ kind: "approvals", tripId, actorId: user.id, ideaId });
   } catch {
     return { error: APPROVE_FAILED };
   }

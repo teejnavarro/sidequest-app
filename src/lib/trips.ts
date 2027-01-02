@@ -558,7 +558,7 @@ export async function listUnclaimedGuestsByInviteCode(
 
 // Adds the person to the trip that owns this code, or takes over a guest's spot, and returns
 // the trip id. Null when the code opens nothing, "taken" when the chosen spot was just
-// claimed or removed. Joining twice changes nothing. Only the join action calls this, never
+// claimed or removed. `joined` is false when the person was already in. Joining twice changes nothing. Only the join action calls this, never
 // a page load, so link previews and prefetching can't add anyone.
 //
 // Claiming is one UPDATE on the guest's row: the spot keeps its id and its place in the
@@ -568,7 +568,7 @@ export async function joinTripByInviteCode(
   code: string,
   userId: string,
   claimSpotId: string | null = null,
-): Promise<{ tripId: string } | "taken" | null> {
+): Promise<{ tripId: string; joined: boolean } | "taken" | null> {
   if (!isInviteCode(code)) return null;
   const found = await db
     .select({ id: trip.id })
@@ -585,11 +585,15 @@ export async function joinTripByInviteCode(
     .set({ leftAt: null })
     .where(and(eq(tripMember.tripId, tripId), eq(tripMember.userId, userId), isNotNull(tripMember.leftAt)))
     .returning({ id: tripMember.id });
-  if (back.length > 0) return { tripId };
+  if (back.length > 0) return { tripId, joined: true };
 
   if (!claimSpotId) {
-    await db.insert(tripMember).values({ tripId, userId }).onConflictDoNothing();
-    return { tripId };
+    const added = await db
+      .insert(tripMember)
+      .values({ tripId, userId })
+      .onConflictDoNothing()
+      .returning({ id: tripMember.id });
+    return { tripId, joined: added.length > 0 };
   }
 
   const viewer = alias(tripMember, "viewer");
@@ -616,10 +620,10 @@ export async function joinTripByInviteCode(
       if (isUniqueViolation(error)) return [];
       throw error;
     });
-  if (claimed.length > 0) return { tripId };
+  if (claimed.length > 0) return { tripId, joined: true };
   // Nothing changed: either the person is already in the trip (fine, same as joining twice)
   // or the spot is gone.
-  return (await isTripMember(tripId, userId)) ? { tripId } : "taken";
+  return (await isTripMember(tripId, userId)) ? { tripId, joined: false } : "taken";
 }
 
 export type ManagedMember = {

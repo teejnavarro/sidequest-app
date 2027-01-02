@@ -26,6 +26,7 @@ import {
   type CostDetails,
 } from "@/lib/costs";
 import { firstNameOf } from "@/lib/display-name";
+import { notifyLater } from "@/lib/notify-later";
 import { getTripForMember, listCostPeople } from "@/lib/trips";
 
 // Only these named fields are ever read from the form, plus the trip and cost ids, the mode,
@@ -157,6 +158,7 @@ async function reviewOrSave(
     }
     // Not in the trip or a repeat of the same save: the new file was not used, so delete it.
     if (outcome !== "ok" && newPath) await deleteImages([newPath]);
+    if (outcome === "ok") notifyLater({ kind: "costs", tripId, actorId: userId, costId });
     return "done";
   }
 

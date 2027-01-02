@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { getOptionalUser } from "@/lib/current-user";
 import { isInviteCode } from "@/lib/invite-code";
+import { notifyLater } from "@/lib/notify-later";
 import {
   getTripByInviteCode,
   hasLeftSpot,
@@ -73,5 +74,6 @@ export async function joinTripAction(
   if (!joined) return { message: "This invite link isn't working." };
 
   revalidatePath("/trips");
+  if (joined.joined) notifyLater({ kind: "people", tripId: joined.tripId, actorId: user.id });
   redirect(`/trips/${joined.tripId}/schedule`); // redirect works by throwing: keep it outside try/catch
 }

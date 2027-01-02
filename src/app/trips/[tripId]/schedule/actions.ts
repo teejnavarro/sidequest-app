@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/current-user";
+import { notifyLater } from "@/lib/notify-later";
 import { isPlanLocked } from "@/lib/plan-lock";
 import { isTripOverAt, PLAN_LOCKED } from "@/lib/trip-dates";
 import { getTripForMember } from "@/lib/trips";
@@ -81,6 +82,7 @@ export async function addToScheduleAction(
           ? await addIdeaToSchedule(tripId, user.id, result.value)
           : await addNewItem(tripId, user.id, result.value);
       if (!id && (await isPlanLocked(tripId, user.id))) return { errors: { form: PLAN_LOCKED }, values };
+      if (id) notifyLater({ kind: "schedule", tripId, actorId: user.id });
       target = dayAddress(tripId, result.value.day);
     }
   } catch {
@@ -124,6 +126,7 @@ export async function moveScheduleItemAction(
       if (!moved && (await isPlanLocked(tripId, user.id))) {
         return { errors: { form: PLAN_LOCKED }, values: typed };
       }
+      if (moved) notifyLater({ kind: "schedule", tripId, actorId: user.id });
       target = dayAddress(tripId, result.value.day);
     }
   } catch {
@@ -155,6 +158,7 @@ export async function moveItemToDayAction(
     if (!(await setScheduleItemDay(tripId, itemId, user.id, day))) {
       return { error: (await isPlanLocked(tripId, user.id)) ? PLAN_LOCKED : SAVE_FAILED };
     }
+    notifyLater({ kind: "schedule", tripId, actorId: user.id });
   } catch {
     return { error: SAVE_FAILED };
   }
@@ -185,6 +189,7 @@ export async function removeScheduleItemAction(
     if (item) address = dayAddress(tripId, item.day);
     const removed = await removeScheduleItem(tripId, itemId, user.id);
     if (!removed && (await isPlanLocked(tripId, user.id))) return { error: PLAN_LOCKED };
+    if (removed) notifyLater({ kind: "schedule", tripId, actorId: user.id });
   } catch {
     return { error: SAVE_FAILED };
   }
