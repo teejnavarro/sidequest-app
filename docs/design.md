@@ -75,7 +75,7 @@ movement goes away. Every gesture also has a plain way to do the same thing.
 |---|---|---|
 | Pill glide | Trip tabs, the colors choice, the two-part rate switch | The soft blue pill slides to the chosen option |
 | Color swipe | Menu on My trips: Phone, Light, Dark | The new colors wipe across. The choice is kept on that phone only |
-| Menu from its button | Your face on My trips | Grows out of the face: Profile, Colors, Sign out |
+| Menu from its button | Your face on My trips | Grows out of the face: Profile, Get the app, Send feedback, Colors, Sign out |
 | Fan-out | Faces on the trip header (tap) and trip cards (press or hover) | The faces spread so each is seen in full |
 | Badge pop | Votes and "Copied" | The count pops after your own tap, never on opening the page |
 | Search expand | Ideas | The round button widens over the chips. Accents and capitals don't matter |
@@ -397,3 +397,21 @@ One card on Profile, between the name card and Payment details.
   - How long we keep it: `SuitcaseRolling` "Go to my trips" and `UserCircle` "Change your details" (Profile).
   - Deleting your account: `Trash` "Delete my account".
 - **Links to this page** say "Your data and privacy" too: Profile and both places on the homepage.
+
+## Get the app (SQ-051, owner-approved in Lavish 2026-12-27)
+
+People see "Get the app" and "Get the Sidequest app", never "Install" (the phone's own pop-up may say Install).
+
+**The card** is the first card on My trips, above the trips, and overlaps the band like they do. 12px between its parts:
+
+- **Top row:** the app icon with its blue square at 52px, then "Get the Sidequest app" (19px) over muted 13px "Opens like an app, and your trip still opens with no signal." In the corner a 44px round button without a fill, `X`, called "Not now".
+- **Three rows**, 13px, 8px apart, each with a 20px bold icon in `blue-text`: `EyeSlash` "Doesn't read your contacts, messages or location.", `Key` "Google signs you in, so we never see your password.", `Prohibit` "No ads, and your data is never sold."
+- **The main button**, amber and full width:
+  - Android, when the browser offers it: `DownloadSimple` "Get the app". It opens the phone's own pop-up.
+  - Safari or Chrome on iPhone: `Export` "Show me how". It opens the steps sheet (see Notifications).
+  - Inside a chat app: first a `blue-soft` note with `Info`, "You're inside a chat app. Open Sidequest in Safari or Chrome first, then get the app from there.", then `Copy` "Copy the link". After the tap the button says "Copied" or "Couldn't copy" for two seconds.
+- **Under the button**, centered, 14px bold `blue-text`, underlined, 44px tall: `ShieldCheck` "What we keep and who sees it", to "Your data and privacy".
+
+**Who sees it:** only someone with a trip, where Sidequest can be installed and isn't running as the installed app. After the X it stays away on that phone, also after signing out. Computers and other browsers don't have it.
+
+**The menu line:** "Get the app" with `DownloadSimple`, between "Profile" and "Send feedback". It shows in the same places, with or without a trip, and stays after the X. It does what the card's button does. Inside a chat app it opens a sheet from the bottom with the card's title, the same note, "Copy the link" and a quiet "Close".
