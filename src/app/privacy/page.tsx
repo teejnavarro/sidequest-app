@@ -43,6 +43,7 @@ export default function PrivacyPage() {
             <li>Payment details and QR images you save, and receipts you add.</li>
             <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
             <li>If you turn on notifications: an address your phone gives us so they can reach it.</li>
+            <li>Feedback you send, with the screen you were on and your phone and browser type.</li>
           </ul>
         </Section>
         <Section title="What's saved on phones">
@@ -81,8 +82,8 @@ export default function PrivacyPage() {
         </Section>
         <Section title="Deleting your account">
           <p>
-            Go to Profile, then Delete my account. Your name, email, photo, payment details and your receipts
-            are deleted. Costs and payments you were part of stay in the trip as &quot;Former member&quot;, so
+            Go to Profile, then Delete my account. Your name, email, photo, payment details, feedback and your
+            receipts are deleted. Costs and payments you were part of stay in the trip as &quot;Former member&quot;, so
             your friends&apos; balances still add up. Signing in again later starts a new, empty account.
           </p>
         </Section>
