@@ -1306,3 +1306,58 @@ behind: a change made shortly before you lost signal may be missing.
 - After the merge, open a trip in the installed live app and wait for "Saved on this phone".
 - Turn on airplane mode, turn Wi-Fi off and open the app again. Your trip should be there.
 - Turn the internet back on, sign out, go back to airplane mode and check that nothing is saved.
+
+## Chapter 27: Notifications people choose
+
+### The problem
+
+A friend adds a cost you share, or moves tomorrow's boat trip, and you only find out if you happen to
+open the app. Now your phone can tell you. You choose which kinds of news, which trips and which phones.
+
+### How a message travels
+
+Sidequest can't reach your phone directly. Every phone keeps one open line to the company that made its
+software: Apple for an iPhone, Google for most Android phones. Sidequest hands the message to that
+company, and the company passes it down the line.
+
+Before it leaves, the message is locked so that only your phone can open it. Think of a sealed envelope
+given to a courier: Apple or Google can see that something is going to a phone, and when, but they can't
+read what is inside. Sidequest never puts an amount, an account detail or a note in it. A name a friend typed for a
+cost or an idea is shown as typed.
+
+### Saving never waits
+
+When you add a cost, Sidequest saves it and answers you first. The messages go out afterwards. If a
+delivery company is slow, Sidequest gives up after 5 seconds, and your cost is still saved. A message that
+fails is not tried again later. If the company says a phone no longer exists, Sidequest forgets it.
+
+### One buzz every 30 minutes
+
+Someone planning a day may move ten things in a row. So schedule changes send at most one round of
+messages per trip every 30 minutes, and new ideas have their own limit of the same kind. What the limit
+holds back is not sent later: open the trip to see how things stand now. Costs and payments have no such
+limit, because each one matters on its own.
+
+### The phone forgets when you sign out
+
+A notification shows a trip's name and a friend's first name on the screen, even to someone who is only
+holding the phone. So signing out, or deleting your account, turns notifications off on that phone. If
+that fails at the time, for example with no signal, the phone tries again the next time Sidequest is
+opened on it.
+
+### What the pair of keys is for
+
+Sidequest has two keys that belong together. The private one stays on the server and signs every message,
+like a signature only Sidequest can write. The public one is given to your phone when you turn
+notifications on, so that Apple or Google accept messages for it only with that signature. The live app
+has its own pair. Replacing the pair later would turn notifications off on every phone.
+
+### Your action items
+
+- Before the merge, make the live keys: in your own terminal, in this project's folder, run
+  `node node_modules/web-push/src/cli.js generate-vapid-keys`. Save both in your password manager. Add them
+  in Vercel as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, with `VAPID_SUBJECT`, for Production only.
+  Never paste them in a chat.
+- Before the merge, give the OK for the change to the live database.
+- After the merge, try one notification on the live site: turn it on in the installed app, have a second
+  person add a cost you share, check that it arrives, tap it, then sign out.
