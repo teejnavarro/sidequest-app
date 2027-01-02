@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { answerFeedbackAction } from "./actions";
 
 // How saving an answer ends, and who is told. The real action and notifyLater run; the stand-ins
 // are Next.js, the session, the database functions (feedback.dev-db.test.ts) and the sender
@@ -31,15 +32,9 @@ const INBOX = "redirect:/feedback/inbox";
 
 // Saves an answer to its end: what it answers, or the page it goes to.
 async function save() {
-  let actions: typeof import("./actions");
-  try {
-    actions = await import("./actions");
-  } catch (error) {
-    return expect.fail(`src/app/feedback/inbox/actions.ts can't be used: ${error}`);
-  }
   const form = new FormData();
   for (const [key, value] of Object.entries({ id: ID, status: "planned", reply: "Good idea." })) form.set(key, value);
-  return actions.answerFeedbackAction({} as never, form).catch((error: Error) => error.message);
+  return answerFeedbackAction({} as never, form).catch((error: Error) => error.message);
 }
 
 let waiting: (() => unknown)[]; // what Next.js runs once the answer has gone out

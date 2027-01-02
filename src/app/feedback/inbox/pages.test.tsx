@@ -1,6 +1,8 @@
 import { isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
+import MessagePage from "./[feedbackId]/page";
+import InboxPage from "./page";
 
 // Who may see the inbox is decided in feedback.ts (feedback.dev-db.test.ts). Its "no" must reach
 // the visitor as "not found" on both pages.
@@ -21,8 +23,6 @@ vi.mock("@/lib/current-user", () => ({ getCurrentUserForPage: mocks.getCurrentUs
 vi.mock("@/lib/feedback", () => ({ listInbox: mocks.listInbox, getInboxItem: mocks.getInboxItem }));
 vi.mock("@/app/feedback/inbox/actions", () => ({ answerFeedbackAction: vi.fn() }));
 
-type Page = (props: never) => ReactNode | Promise<ReactNode>;
-
 // The part that waits inside Suspense, wherever it is in the page.
 function waitingPart(node: ReactNode): ReactElement | undefined {
   if (Array.isArray(node)) return node.map(waitingPart).find(Boolean);
@@ -31,14 +31,8 @@ function waitingPart(node: ReactNode): ReactElement | undefined {
 }
 
 // The page as text, or how it ended instead.
-async function open(load: () => Promise<{ default: unknown }>, props: object) {
-  let page: Page;
-  try {
-    page = (await load()).default as Page;
-  } catch (error) {
-    return expect.fail(`the page can't be used: ${error}`);
-  }
-  const part = waitingPart(await page(props as never));
+async function open(page: ReactNode) {
+  const part = waitingPart(page);
   expect(part, "the page waits inside Suspense").toBeDefined();
   try {
     return renderToStaticMarkup(await (part!.type as (props: unknown) => Promise<ReactElement>)(part!.props));
@@ -47,8 +41,8 @@ async function open(load: () => Promise<{ default: unknown }>, props: object) {
   }
 }
 
-const openInbox = () => open(() => import("./page"), { searchParams: Promise.resolve({}) });
-const openMessage = () => open(() => import("./[feedbackId]/page"), { params: Promise.resolve({ feedbackId: "f1" }) });
+const openInbox = () => open(InboxPage({ searchParams: Promise.resolve({}) }));
+const openMessage = () => open(MessagePage({ params: Promise.resolve({ feedbackId: "f1" }) }));
 
 beforeEach(() => {
   vi.resetAllMocks();

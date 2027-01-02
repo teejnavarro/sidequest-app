@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FeedbackForm } from "@/components/feedback-form";
+import { sendFeedbackAction } from "./actions";
 
 // What a sent message leaves behind, what a refused one gives back, and who is told. The real
 // action, form, rules and notifyLater run; the stand-ins are Next.js, the session, the database
@@ -28,28 +30,16 @@ const ANDROID_CHROME =
   "Mozilla/5.0 (Linux; Android 15; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
 
 async function send(fields: Record<string, string> = {}) {
-  let actions;
-  try {
-    actions = await import("./actions");
-  } catch (error) {
-    return expect.fail(`src/app/feedback/actions.ts can't be used: ${error}`);
-  }
   const form = new FormData();
   for (const [key, value] of Object.entries({ id: ID, kind: "bug", message: MESSAGE, screen: "costs", ...fields })) {
     form.set(key, value);
   }
-  return actions.sendFeedbackAction({ errors: {}, values: { kind: "", message: "" }, outcome: "editing" }, form);
+  return sendFeedbackAction({ errors: {}, values: { kind: "", message: "" }, outcome: "editing" }, form);
 }
 
 // What the form says goes along with the message, and the screen it really posts.
-async function formWith(screen: "costs" | null, device: string | null) {
-  let form;
-  try {
-    form = await import("@/components/feedback-form");
-  } catch (error) {
-    return expect.fail(`src/components/feedback-form.tsx can't be used: ${error}`);
-  }
-  const html = renderToStaticMarkup(createElement(form.FeedbackForm, { screen, device }));
+function formWith(screen: "costs" | null, device: string | null) {
+  const html = renderToStaticMarkup(createElement(FeedbackForm, { screen, device }));
   const box = html.match(/<input[^>]*name="screen"[^>]*>/)?.[0];
   return {
     alsoSent: [...html.matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line!.replace(/<[^>]*>/g, "")),
@@ -82,7 +72,7 @@ describe("what is stored", () => {
     expect(mocks.sendFeedback.mock.calls).toEqual([
       ["u1", ID, { kind: "bug", message: MESSAGE, screen: "costs", device: "Android, Chrome" }],
     ]);
-    expect(await formWith("costs", "Android, Chrome")).toEqual({
+    expect(formWith("costs", "Android, Chrome")).toEqual({
       alsoSent: ["Your name", "Screen: Costs", "Phone: Android, Chrome"],
       postedScreen: "costs",
     });
@@ -94,7 +84,7 @@ describe("what is stored", () => {
     expect(mocks.sendFeedback.mock.calls).toEqual([
       ["u1", ID, { kind: "bug", message: MESSAGE, screen: null, device: null }],
     ]);
-    expect(await formWith(null, null)).toEqual({ alsoSent: ["Your name"], postedScreen: "" });
+    expect(formWith(null, null)).toEqual({ alsoSent: ["Your name"], postedScreen: "" });
   });
 });
 
@@ -169,7 +159,6 @@ describe("telling the owner", () => {
 
 it("sends someone signed out to the home page and saves nothing", async () => {
   mocks.getCurrentUser.mockRejectedValue(new Error("redirect:/"));
-  // As an answer, so that a missing action reads as a failed expectation.
   expect(await send().catch((error: Error) => error.message)).toBe("redirect:/");
   expect(mocks.sendFeedback).not.toHaveBeenCalled();
 });
