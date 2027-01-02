@@ -21,7 +21,7 @@ import { FEEDBACK_KINDS, FEEDBACK_SCREENS, type FeedbackScreen } from "@/lib/fee
 const ICONS = { bug: Bug, suggestion: Sparkle };
 const OPTIONS = FEEDBACK_KINDS.map(({ value, label }) => {
   const Icon = ICONS[value];
-  return { value, label, icon: <Icon size={16} weight="bold" aria-hidden="true" className="shrink-0" /> };
+  return { value, label, icon: <Icon size={14} weight="bold" aria-hidden="true" className="shrink-0" /> };
 });
 const EMPTY: FeedbackFormState = { errors: {}, values: { kind: "", message: "" }, outcome: "editing" };
 const circle = "grid size-10 place-items-center rounded-full bg-blue-soft text-blue-text";
@@ -35,7 +35,6 @@ export function FeedbackForm({ screen, device }: { screen: FeedbackScreen | null
   const id = useRef<string | null>(null);
 
   async function send(prev: FeedbackFormState, formData: FormData): Promise<FeedbackFormState> {
-    formData.set("id", (id.current ??= crypto.randomUUID()));
     try {
       const next = await sendFeedbackAction(prev, formData);
       if (next.outcome === "sent") id.current = null;
@@ -50,6 +49,12 @@ export function FeedbackForm({ screen, device }: { screen: FeedbackScreen | null
   }
 
   const [state, formAction, pending] = useActionState(send, EMPTY);
+  // The id is set as the button is tapped: a second tap that waits its turn behind the first
+  // must carry the same one.
+  function submit(formData: FormData) {
+    formData.set("id", (id.current ??= crypto.randomUUID()));
+    formAction(formData);
+  }
   const { errors, values, outcome } = state;
   // "Send another", or leaving the page, closes the thanks for that answer.
   const [closed, setClosed] = useState<FeedbackFormState | null>(null);
@@ -92,7 +97,7 @@ export function FeedbackForm({ screen, device }: { screen: FeedbackScreen | null
         </div>
       ) : null}
 
-      <form ref={form} action={formAction} hidden={sent || offline} noValidate className={`${cardClass} gap-4 p-5`}>
+      <form ref={form} action={submit} hidden={sent || offline} noValidate className={`${cardClass} gap-4 p-5`}>
         <div className="grid gap-1">
           <h2 className="text-[19px]">Tell us what&apos;s off, or what&apos;s missing</h2>
           <p className={helpClass}>It goes straight to the person who makes Sidequest.</p>
