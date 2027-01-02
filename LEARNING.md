@@ -1361,3 +1361,53 @@ has its own pair. Replacing the pair later would turn notifications off on every
 - Before the merge, give the OK for the change to the live database.
 - After the merge, try one notification on the live site: turn it on in the installed app, have a second
   person add a cost you share, check that it arrives, tap it, then sign out.
+
+## Chapter 28: Feedback and a private inbox
+
+### The problem
+
+A friend finds something broken, or wishes the app did one more thing, and has to remember to tell you.
+Now there is a "Send feedback" link on the main screens. What they write lands in an inbox only you can
+open, and they can see what you did with it.
+
+### How the app knows you are the owner
+
+Every account has an id, a long code the database made for it. A setting called `OWNER_USER_ID` holds
+yours. It is a setting, not something written in the code, because the code is public: nobody reading it
+learns which account is yours. The live site and the test site keep different accounts, so each has its
+own value. With no setting at all, nobody is the owner and the inbox stays shut.
+
+### Why a hidden button isn't enough
+
+Only your menu shows "Feedback inbox". But anyone can type an address by hand, so hiding a link protects
+nothing. The server checks who is asking every time: before it shows the list, before it shows one
+message and before it saves an answer. Everyone else is told the page could not be found.
+
+### What goes along with a message
+
+Your name, the screen you were on ("Costs") and a short label for the phone and browser ("Android,
+Chrome"). The form lists these before anything is sent. It never includes a trip's name, its address, a
+cost or your internet address. The notification you get says only that there is a new bug or suggestion
+and who sent it, never the words.
+
+### Once, and not too often
+
+A finger can tap twice. Each message gets an id when you tap the button, and the database takes each id
+only once, so the second tap adds nothing. There is also a limit of 10 messages per person in 24 hours, so
+that one person or a stuck phone can't fill the inbox.
+
+### When the signal drops
+
+The words stay in the box and a card says you need internet. Nothing is sent later by itself. A message
+leaves only when you tap, so you always know whether you sent it.
+
+### Your action items
+
+- Before the merge, find your live account id: in Neon, open the live `main` branch, go to SQL Editor and
+  run `select id from "user" where email = '<your Google email>';`. In Vercel, add it as `OWNER_USER_ID`,
+  for Production only. Never paste it in a chat. Without it the app works, but nobody can open the inbox.
+- Before the merge, give the OK for the change to the live database. It must run before the new version
+  goes live.
+- After the merge, try it on the live site: a second person sends one suggestion. You should get a
+  notification (turn it on in Profile first), open the inbox, reply and mark it. They should see your
+  reply. Then have them add `/feedback/inbox` to the end of the site's address: it should not be found.
