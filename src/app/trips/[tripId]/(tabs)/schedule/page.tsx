@@ -15,6 +15,7 @@ import { SavedNote } from "@/components/offline/saved-note";
 import { PlanLockedNote } from "@/components/plan-locked-note";
 import { ScrollToToday } from "@/components/scroll-to-today";
 import { BookingRowContent, bookingRowClass, ItemRowContent, itemRowClass } from "@/components/schedule-rows";
+import { FeedbackLine } from "@/components/feedback-line";
 import {
   cardClass,
   focusRing,
@@ -177,6 +178,7 @@ async function ScheduleContent({ params }: { params: Promise<{ tripId: string }>
         </Link>
       )}
       {todayIsTripDay ? <ScrollToToday day={today} /> : null}
+      <FeedbackLine from="schedule" />
     </main>
   );
 }

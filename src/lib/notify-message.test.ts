@@ -65,6 +65,26 @@ it.each([
   expect(await messageFor(facts)).toEqual({ title: "Saigon barkada", line, url });
 });
 
+// These two have no trip, so they get no trip facts.
+it.each([
+  ["a reply", { kind: "replies" }, "You have a reply to your feedback", "/feedback"],
+  [
+    "a bug",
+    { kind: "feedback", feedbackId: "f1", feedbackKind: "bug", actorName: "Ben Lim" },
+    "New bug from Ben",
+    "/feedback/inbox/f1",
+  ],
+  [
+    "a suggestion",
+    { kind: "feedback", feedbackId: "f2", feedbackKind: "suggestion", actorName: "Ben Lim" },
+    "New suggestion from Ben",
+    "/feedback/inbox/f2",
+  ],
+])("says %s in the approved words, under Sidequest's own name", async (_, facts, line, url) => {
+  const { messageFor: wordsOf } = await import("./notify-message");
+  await expect((async () => wordsOf(facts as never))()).resolves.toEqual({ title: "Sidequest", line, url });
+});
+
 it("cuts a line over 120 characters so that it is 120 with the …, and never through an emoji", async () => {
   const lineFor = async (name: string) =>
     (await messageFor({ kind: "costs", actorName: "Ben Lim", costId: "c1", name })).line;

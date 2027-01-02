@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
+import { isOwner } from "@/lib/owner";
 import { listMyTrips } from "@/lib/trips";
 import { AccountMenu } from "@/components/account-menu";
 import { Band } from "@/components/band";
@@ -25,7 +26,7 @@ async function TripsContent() {
       <Band lift>
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-[30px]">My trips</h1>
-          <AccountMenu>
+          <AccountMenu owner={isOwner(user.id)}>
             <Face userId={user.id} name={user.name} image={user.image} size={44} />
           </AccountMenu>
         </div>

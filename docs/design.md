@@ -340,3 +340,36 @@ One card on Profile, between the name card and Payment details.
   - Then a `chip` note with `GoogleLogo`, "You may need to sign in with Google once more inside the app.", and a quiet full-width "Close".
 - **The notification itself:** the trip's name, then one line such as "Ben added Dinner at Quán Bụi". First names only, never an amount. Our icon, and the one-color badge in Android's status bar.
 - **Privacy note:** "What Sidequest keeps" gains "If you turn on notifications: an address your phone gives us so they can reach it." "Where it lives" ends with "Apple, Google or your browser's maker delivers notifications, if you turn them on."
+
+## Feedback (SQ-048, owner-approved in Lavish 2026-12-27)
+
+**Send feedback** (`/feedback`), a task page with the short band, back link "My trips" and the title "Send feedback".
+
+- **The form**, one card: "Tell us what's off, or what's missing" (19px) with muted "It goes straight to the person who makes Sidequest." Then:
+  - "What is it?" with two round chips: `Bug` "Bug" and `Sparkle` "Suggestion". Neither is chosen at first.
+  - "Your message", a box at least 112px tall with "What happened, or what would help?" in it and muted "Leave out account numbers and codes." under it.
+  - "Also sent", a `chip` panel with 14px corners: "Your name", "Screen: Costs" and "Phone: Android, Chrome" as bullets, then muted "Nothing from your trips is sent." A screen or phone we don't know has no bullet. "Phone" is used on computers too.
+  - The main button "Send feedback", then muted "About your data instead? Write to sidequestapprho@gmail.com."
+- **Refused:** the words stand where they belong, in bold `owe`, and what was typed stays. Under the chips: "Pick Bug or Suggestion first." Under the box, in place of the muted line: "Write a few words first." or "Your message is 1,012 characters. The most you can send is 1,000." Above the button: "Couldn't send your feedback. Please try again." or "You've sent 10 messages in the last 24 hours, which is the most we can take. Please send this one tomorrow."
+- **No internet when sending:** a card in place of the form: `WifiSlash` in a 40px `blue-soft` circle, "You need internet to send feedback", "Your message is still here. Try again once you have internet." and a quiet full-width "Try again" with `ArrowClockwise`. It sends only when tapped.
+- **Sent:** a card in place of the form: `Check` in the same circle, "Thanks, it's in", "You'll see what happens to it below." and a quiet full-width "Send another".
+- **What you've sent**, a card under it, only when there is something: newest first, thin lines between. Each has a muted 13px "Bug · Mar 3", its status on the right, the message, and the reply in a `blue-soft` note with `ArrowBendDownRight` and a bold "Reply:".
+- **Statuses:** "New" and "Not planned" are `chip` tags with `muted` text. "Planned" and "Fixed" are `blue-soft` tags with `blue-text`, and "Fixed" has a small `Check`.
+- **Days** are by the clock of the phone you are looking at: "Today", "Yesterday", then "Mar 3".
+
+**Feedback inbox** (`/feedback/inbox`), only for the owner's account. Anyone else gets "not found".
+
+- Four filter chips with their counts: New, Planned, Fixed, Not planned. A status with nothing in it has a chip that can't be tapped, except New.
+- One card with a row per message: a 28px face, the bold first name, muted "Bug · Today", the status on the right, then the message. The whole row opens it.
+- **Nothing new:** `Tray` in a 40px `blue-soft` circle, "Nothing new", "New messages land here."
+- **One message:** back link "Feedback inbox" and the title "Bug from Ben". One card: the message at 17px, muted "Ben · Today, 14:05", "Screen: Costs" and "Phone: Android, Chrome" on their own lines, "Mark it as" with the four statuses as round radio chips, "Reply (optional)" with "One or two sentences" in the box (at most 500 characters) and "Only Ben sees this." under it, then the main button "Save".
+
+**Where the links are:**
+
+- The end of Schedule, Ideas, Bookings and Costs, also when the tab is empty or the trip is over: centered, muted, 13px "Something off, or missing? Send feedback", the last two words a link.
+- Profile: "Send feedback" with `ChatCircleText`, between "How Sidequest works" and "Privacy note".
+- The menu on My trips: "Send feedback" with `ChatCircleText` under "Profile", and for the owner's account "Feedback inbox" with `Tray` under that.
+
+**Notifications card:** "About you" gains "Replies to your feedback", and for the owner's account "New feedback" with "Only you see this one". The notifications say "Sidequest", then "You have a reply to your feedback", "New bug from Ben" or "New suggestion from Ben". Never the message itself.
+
+**Privacy note:** "What Sidequest keeps" gains "Feedback you send, with the screen you were on and your phone and browser type." "Deleting your account" says "Your name, email, photo, payment details, feedback and your receipts are deleted."

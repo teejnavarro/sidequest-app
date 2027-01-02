@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { account, session, user } from "@/db/auth-schema";
 import {
   cost,
+  feedback,
   notifySetting,
   payment,
   paymentAccount,
@@ -19,8 +20,8 @@ import { FORMER_MEMBER_NAME } from "@/lib/display-name";
 
 // The privacy layer for deleting an account. "Delete" blanks the account out instead of
 // removing the user row: fourteen foreign keys point at it, and costs, ideas and votes must
-// keep a name to show. The person's own data (photo, email, payment details, receipts they
-// uploaded, sign-in links) is wiped; trips only they are in go with them. Receipt photos on
+// keep a name to show. The person's own data (photo, email, payment details, feedback, receipts
+// they uploaded, sign-in links) is wiped; trips only they are in go with them. Receipt photos on
 // costs in shared trips stay with the trip (the brief's rule); those in solo trips go with it.
 
 // Another signed-in person who is still in the trip. Guests never count.
@@ -114,8 +115,9 @@ export async function getAccountDeletionCheck(userId: string): Promise<DeletionC
 
 // Blanks the account out in one all-or-nothing batch. Statements run in order inside one
 // transaction: the receipt paths are read before the rows that hold them are deleted or
-// cleared. The person's phones and switches go last, with their muted trips: results are read
-// by position, so new statements are added at the end. Returns "owns-shared-trips" (and changes nothing) while a shared trip is still theirs.
+// cleared. The person's phones and switches, their muted trips and their feedback go last: results
+// are read by position, so new statements are added at the end. Returns "owns-shared-trips" (and
+// changes nothing) while a shared trip is still theirs.
 export async function deleteAccount(userId: string): Promise<"ok" | "owns-shared-trips"> {
   const guard = canDelete(userId);
   const inSoloTrip = inArray(payment.tripId, ownedTripIds(userId, false));
@@ -167,6 +169,7 @@ export async function deleteAccount(userId: string): Promise<"ok" | "owns-shared
     db.delete(notifySetting).where(and(eq(notifySetting.userId, userId), guard)),
     // Every spot, also in trips they had left: a muted trip is a setting of theirs.
     db.update(tripMember).set({ muted: false }).where(and(eq(tripMember.userId, userId), guard)),
+    db.delete(feedback).where(and(eq(feedback.userId, userId), guard)),
   ]);
   if (blanked.length === 0) return "owns-shared-trips";
   const paths = [...qr, ...own, ...solo, ...soloPhotos].flatMap((row) => (row.path ? [row.path] : []));

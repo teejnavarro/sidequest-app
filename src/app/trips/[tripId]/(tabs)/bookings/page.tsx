@@ -12,6 +12,7 @@ import { tripEstimate } from "@/lib/trip-estimate";
 import { EstimateCard } from "@/components/estimate-card";
 import { BookingCard } from "@/components/booking-card";
 import { PlanLockedNote } from "@/components/plan-locked-note";
+import { FeedbackLine } from "@/components/feedback-line";
 import { cardClass, primaryButton, screenClass, skeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bookings | Sidequest" };
@@ -65,6 +66,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
           )}
         </section>
         {addButton}
+        <FeedbackLine from="bookings" />
       </main>
     );
   }
@@ -77,6 +79,7 @@ async function BookingsContent({ params }: { params: Promise<{ tripId: string }>
         <BookingCard key={view.id} view={view} tripId={tripId} locked={locked} />
       ))}
       {addButton}
+      <FeedbackLine from="bookings" />
     </main>
   );
 }

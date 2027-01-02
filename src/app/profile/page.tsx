@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Compass, ShieldCheck, SignOut } from "@phosphor-icons/react/dist/ssr";
+import { ChatCircleText, Compass, ShieldCheck, SignOut } from "@phosphor-icons/react/dist/ssr";
 import { getCurrentUserForPage } from "@/lib/current-user";
 import { Face } from "@/components/face";
 import { SignOutForm } from "@/components/sign-out-form";
@@ -33,6 +33,13 @@ async function ProfileContent() {
         >
           <Compass size={18} weight="bold" aria-hidden="true" />
           How Sidequest works
+        </Link>
+        <Link
+          href="/feedback?from=profile"
+          className={`inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
+        >
+          <ChatCircleText size={18} weight="bold" aria-hidden="true" />
+          Send feedback
         </Link>
         <Link
           href="/privacy"

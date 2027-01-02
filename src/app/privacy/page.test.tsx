@@ -62,12 +62,14 @@ describe("PrivacyPage", () => {
     expect(html).toContain('href="/"');
   });
 
-  it("says what notifications need and who delivers them", () => {
+  it("says what notifications and feedback keep, and who delivers notifications", () => {
     const html = renderStatic().replaceAll("&#x27;", "'");
     const card = (title: string) => html.match(new RegExp(`<h2[^>]*>${title}</h2>[^]*?</section>`))?.[0] ?? "";
-    expect([...card("What Sidequest keeps").matchAll(/<li[^>]*>([^]*?)<\/li>/g)].at(-1)?.[1]).toBe(
+    const kept = [...card("What Sidequest keeps").matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line);
+    expect(kept.slice(-2)).toEqual([
       "If you turn on notifications: an address your phone gives us so they can reach it.",
-    );
+      "Feedback you send, with the screen you were on and your phone and browser type.",
+    ]);
     expect(card("Where it lives")).toContain(
       "no ads or trackers of its own. Apple, Google or your browser's maker delivers notifications, if you turn them on.",
     );

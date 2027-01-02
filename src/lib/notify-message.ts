@@ -2,7 +2,7 @@ import { firstNameOf } from "@/lib/display-name";
 
 // The words of a notification. The facts have no field for an amount, a currency, an account or
 // a note, so none of those can get into one.
-export type MessageFacts = { tripId: string; tripName: string; actorName: string } & (
+type TripFacts = { tripId: string; tripName: string; actorName: string } & (
   | { kind: "costs"; costId: string; name: string }
   | { kind: "payments"; paymentId: string }
   | { kind: "bookings"; bookingId: string; bookingKind: "flight" | "stay"; name: string; flightNumber: string | null }
@@ -11,10 +11,15 @@ export type MessageFacts = { tripId: string; tripName: string; actorName: string
   | { kind: "approvals"; name: string }
   | { kind: "people" }
 );
+// About feedback there is no trip, and no field for the message or the reply either.
+export type MessageFacts =
+  | TripFacts
+  | { kind: "replies" }
+  | { kind: "feedback"; feedbackId: string; feedbackKind: "bug" | "suggestion"; actorName: string };
 
 const LINE_MAX = 120;
 
-function words(facts: MessageFacts, who: string): [line: string, page: string] {
+function words(facts: TripFacts, who: string): [line: string, page: string] {
   switch (facts.kind) {
     case "costs":
       return [`${who} added ${facts.name}`, `costs/${facts.costId}`];
@@ -51,6 +56,13 @@ function cut(line: string): string {
 }
 
 export function messageFor(facts: MessageFacts): { title: string; line: string; url: string } {
+  if (facts.kind === "replies") {
+    return { title: "Sidequest", line: "You have a reply to your feedback", url: "/feedback" };
+  }
+  if (facts.kind === "feedback") {
+    const line = `New ${facts.feedbackKind} from ${firstNameOf(facts.actorName)}`;
+    return { title: "Sidequest", line: cut(line), url: `/feedback/inbox/${facts.feedbackId}` };
+  }
   const [line, page] = words(facts, firstNameOf(facts.actorName));
   return { title: facts.tripName, line: cut(line), url: `/trips/${facts.tripId}/${page}` };
 }

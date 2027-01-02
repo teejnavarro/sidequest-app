@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/current-user";
 import { isNotifyKind } from "@/lib/notify-kinds";
 import { setNotifyKind } from "@/lib/notify-settings";
+import { isOwner } from "@/lib/owner";
 import { setTripMuted } from "@/lib/trips";
 
 // The switches on the Notifications card. The arguments come from the browser, so they are
@@ -23,6 +24,7 @@ async function save(write: (userId: string) => Promise<boolean>): Promise<{ ok: 
 export async function setKindAction(kind: string, on: boolean): Promise<{ ok: boolean }> {
   return save(async (userId) => {
     if (!isNotifyKind(kind) || typeof on !== "boolean") return false;
+    if (kind === "feedback" && !isOwner(userId)) return false;
     await setNotifyKind(userId, kind, on);
     return true;
   });
