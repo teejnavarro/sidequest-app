@@ -53,7 +53,7 @@ export function InstallCard() {
       <ul className="grid gap-2 text-[13px]">
         {promises.map(({ icon: LineIcon, line }) => (
           <li key={line} className="flex items-start gap-2.5">
-            <LineIcon size={20} weight="bold" aria-hidden="true" className="my-0.5 shrink-0 text-blue-text" />
+            <LineIcon size={20} weight="bold" aria-hidden="true" className="mb-1 shrink-0 text-blue-text" />
             <span className="min-w-0 flex-1">{line}</span>
           </li>
         ))}
