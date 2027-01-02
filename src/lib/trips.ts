@@ -118,6 +118,26 @@ export async function listMyTrips(userId: string): Promise<TripListItem[]> {
   return trips.map((row) => ({ ...row, members: byTrip.get(row.id) ?? [] }));
 }
 
+// The trips the person is in now, newest first, and whether they muted each one.
+export async function listTripMutes(userId: string): Promise<{ id: string; name: string; muted: boolean }[]> {
+  return db
+    .select({ id: trip.id, name: trip.name, muted: tripMember.muted })
+    .from(trip)
+    .innerJoin(tripMember, eq(tripMember.tripId, trip.id))
+    .where(and(eq(tripMember.userId, userId), activeSpot))
+    .orderBy(desc(trip.createdAt));
+}
+
+// Mutes or unmutes the person's own spot. False when they are not in the trip.
+export async function setTripMuted(tripId: string, userId: string, muted: boolean): Promise<boolean> {
+  const changed = await db
+    .update(tripMember)
+    .set({ muted })
+    .where(and(eq(tripMember.tripId, tripId), eq(tripMember.userId, userId), activeSpot))
+    .returning({ id: tripMember.id });
+  return changed.length > 0;
+}
+
 // The ids of the trips the person is in now that haven't ended: the last day is today or later
 // in the trip's own time zone. These are the trips a phone may keep a copy of.
 export async function listCurrentTripIds(userId: string, now: Date): Promise<string[]> {
