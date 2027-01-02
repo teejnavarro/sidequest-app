@@ -1190,3 +1190,59 @@ details can't be opened again and everyone types theirs in once more.
   Production only.
 - After the merge, open one of your own payment details on the live site and tap "Save details".
 - Never paste a key in a chat.
+
+## Chapter 26: Opening your trip with no internet
+
+### The problem
+
+You need your trip most where the signal is worst: at the airport, on a boat, or just after landing. A
+web page normally comes from the internet every time, so with no signal you get an error instead of your
+flight time.
+
+### A helper in the middle
+
+The browser lets an app put a small helper between itself and the internet. It is like a receptionist who
+passes your calls through. When the installed app asks for a page and gets no answer, or waits 8 seconds,
+the helper hands over a page it set aside earlier.
+
+### An empty page and a separate notebook
+
+The helper keeps only an empty page: the frame of the screens, with nobody's information in it. Your trip
+is saved separately, in a small storage space on the phone, and the empty page fills itself from there.
+Keeping copies of the real pages would be simpler, but a saved page holds whatever was on it, and nobody
+can say for sure what that was or remove just one part.
+
+Only the installed app saves trips, and only ones that are coming up or happening now.
+
+### Only what is on the list
+
+What goes into the saved copy is picked fact by fact: names, dates, plans, bookings and friends' payment
+details. Prices, costs and email addresses are not on the list. If the app later learns something new about
+a trip, it stays off the phone until someone adds it to the list on purpose.
+
+### Payment details have a time limit
+
+If the phone hasn't reached Sidequest for 7 days, friends' payment details stop showing, and they are
+erased the next time Sidequest is opened on that phone, even with no internet. A friend may have changed
+a number since, and old details shouldn't be used to pay. They come back once the installed app reaches
+Sidequest again. Turning the phone's clock back doesn't help.
+
+### A failed answer is not an order to delete
+
+No signal, a server having a bad moment, or a hotel's Wi-Fi sign-in page never erases anything. Otherwise
+the saved trip could vanish just when you need it. Only a clear answer does: nobody is signed in, someone
+else is signed in, the trip has ended, or it is no longer one of yours.
+
+Signing out empties the phone first. If the phone can't be emptied at that moment, you are still signed
+out, and the next visit to Sidequest with internet finishes the job.
+
+### What this does not protect against
+
+Someone holding your unlocked phone can see what is saved, so keep a screen lock on. The copy can also be
+behind: a change made shortly before you lost signal may be missing.
+
+### Your action items
+
+- After the merge, open a trip in the installed live app and wait for "Saved on this phone".
+- Turn on airplane mode, turn Wi-Fi off and open the app again. Your trip should be there.
+- Turn the internet back on, sign out, go back to airplane mode and check that nothing is saved.
