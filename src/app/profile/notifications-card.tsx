@@ -1,5 +1,6 @@
 import { cardClass, helpClass } from "@/components/ui";
 import { getNotifySettings } from "@/lib/notify-settings";
+import { isOwner } from "@/lib/owner";
 import { listTripMutes } from "@/lib/trips";
 import { NotificationsSwitches } from "./notifications-switches";
 
@@ -19,6 +20,7 @@ export async function NotificationsCard({ userId }: { userId: string }) {
         personId={userId}
         publicKey={process.env.VAPID_PUBLIC_KEY ?? ""}
         settings={settings}
+        owner={isOwner(userId)}
         trips={trips}
       />
     </section>

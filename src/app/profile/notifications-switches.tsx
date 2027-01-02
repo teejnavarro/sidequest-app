@@ -104,11 +104,13 @@ export function NotificationsSwitches({
   personId,
   publicKey,
   settings,
+  owner,
   trips,
 }: {
   personId: string;
   publicKey: string;
   settings: Record<NotifyKind, boolean>;
+  owner: boolean;
   trips: { id: string; name: string; muted: boolean }[];
 }) {
   const [phone, setPhone] = useState<PhoneState | null>(null); // null until the phone is read
@@ -209,7 +211,7 @@ export function NotificationsSwitches({
             <div key={group} className="grid">
               <h3 className="mt-2 text-[17px]">{title}</h3>
               <div className="divide-y divide-line">
-                {NOTIFY_KINDS.filter((entry) => entry.group === group).map(({ kind, label, note }) => (
+                {NOTIFY_KINDS.filter((entry) => entry.group === group && (owner || entry.kind !== "feedback")).map(({ kind, label, note }) => (
                   <SavedRow
                     key={kind}
                     label={label}

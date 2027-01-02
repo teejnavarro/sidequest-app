@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, exists, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { generateRequestDetails, getVapidHeaders } from "web-push";
 import { user } from "@/db/auth-schema";
@@ -7,6 +7,7 @@ import {
   booking,
   cost,
   costShare,
+  feedback,
   idea,
   notifySetting,
   notifyThrottle,
@@ -18,8 +19,9 @@ import {
 import { db } from "@/lib/db";
 import { isMemberOf } from "@/lib/ideas";
 import { NOTIFY_KINDS } from "@/lib/notify-kinds";
-import type { NotifyEvent } from "@/lib/notify-later";
+import type { FeedbackEvent, NotifyEvent, TripEvent } from "@/lib/notify-later";
 import { messageFor, type MessageFacts } from "@/lib/notify-message";
+import { ownerId } from "@/lib/owner";
 
 // The only sender. Who hears about a change is decided inside one query. A log line here is a
 // fixed code and nothing else: never an address, a name, an id or an error.
@@ -45,12 +47,44 @@ function settings(): Vapid | null {
   return { subject, publicKey, privateKey };
 }
 
+const byDefaultOf = (kind: NotifyEvent["kind"]) => NOTIFY_KINDS.find((entry) => entry.kind === kind)!.byDefault;
+
+// The same for the two kinds about feedback, which have no trip, spot or mute. A reply goes to
+// the person who sent the message, a new message to the owner. Never reads either text.
+async function feedbackRecipients({ kind, actorId, feedbackId }: FeedbackEvent) {
+  const owner = ownerId();
+  // Only the owner replies, and the owner's own message is news to nobody.
+  if (!owner || (kind === "replies") !== (actorId === owner)) return [];
+  const actor = alias(user, "actor");
+  return db
+    .select({
+      phoneId: pushPhone.id,
+      address: pushPhone.address,
+      p256dh: pushPhone.p256dh,
+      auth: pushPhone.auth,
+      actorName: actor.name,
+      feedbackKind: feedback.kind,
+    })
+    .from(pushPhone)
+    .innerJoin(feedback, eq(feedback.id, feedbackId))
+    .innerJoin(actor, eq(actor.id, actorId))
+    .leftJoin(notifySetting, eq(notifySetting.userId, pushPhone.userId))
+    .where(
+      and(
+        kind === "replies"
+          ? and(eq(pushPhone.userId, feedback.userId), ne(feedback.userId, actorId), isNotNull(feedback.reply))
+          : and(eq(pushPhone.userId, owner), eq(feedback.userId, actorId)),
+        sql`coalesce(${notifySetting[kind]}, ${byDefaultOf(kind)}::boolean)`,
+      ),
+    );
+}
+
 // The phones of the people to tell, each row with the words' facts. The change's own thing must
 // be in this trip, or there is no row.
-async function recipients(event: NotifyEvent) {
+async function recipients(event: TripEvent) {
   const { tripId, actorId, kind } = event;
   const actor = alias(user, "actor");
-  const byDefault = NOTIFY_KINDS.find((entry) => entry.kind === kind)!.byDefault;
+  const byDefault = byDefaultOf(kind);
   const none = sql<string | null>`null`;
 
   const select = (subject: { name?: unknown; bookingKind?: unknown; flightNumber?: unknown }) =>
@@ -120,7 +154,7 @@ async function recipients(event: NotifyEvent) {
   }
 }
 
-function factsOf(event: NotifyEvent, row: Awaited<ReturnType<typeof recipients>>[number]) {
+function factsOf(event: TripEvent, row: Awaited<ReturnType<typeof recipients>>[number]) {
   return {
     ...event,
     tripName: row.tripName,
@@ -129,6 +163,17 @@ function factsOf(event: NotifyEvent, row: Awaited<ReturnType<typeof recipients>>
     bookingKind: row.bookingKind,
     flightNumber: row.flightNumber,
   } as MessageFacts;
+}
+
+// The phones to tell, and the words they get (one message for all of them).
+async function roundFor(event: NotifyEvent) {
+  if ("feedbackId" in event) {
+    const phones = await feedbackRecipients(event);
+    const facts = phones[0] && ({ ...event, ...phones[0] } as MessageFacts);
+    return { phones, facts };
+  }
+  const phones = await recipients(event);
+  return { phones, facts: phones[0] && factsOf(event, phones[0]) };
 }
 
 // True when this trip hasn't sent a round of this kind for 30 minutes; takes the slot. One
@@ -155,13 +200,13 @@ export async function sendNotifications(
     console.error("push-settings-unusable");
     return;
   }
-  const phones = await recipients(event);
+  const { phones, facts } = await roundFor(event);
   // Nobody to tell: the 30-minute slot stays free.
-  if (phones.length === 0) return;
+  if (!facts) return;
   if (event.kind === "schedule" || event.kind === "ideas") {
     if (!(await claimSlot(event.tripId, event.kind, now))) return;
   }
-  const message = JSON.stringify(messageFor(factsOf(event, phones[0]!)));
+  const message = JSON.stringify(messageFor(facts));
 
   await Promise.all(
     phones.map(async (phone) => {
