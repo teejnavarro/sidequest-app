@@ -316,3 +316,27 @@ From the day after a trip's last day its plan and details can be read but not ch
 - **Edit trip and New trip, a last day that has passed (SQ-055):** in When, under the dates and the route line, the same note with `LockSimple`: "That day has passed, so the trip will count as over. People can add costs, but nobody can change the plan." It shows as soon as the chosen last day has passed in the chosen time zone, goes away when it hasn't, and never stops the save.
 - **Leave trip:** the back link says "Trip settings".
 - **A page left open when the trip ended:** a refused change shows "This trip is over, so the plan can't be changed." where that form or button shows its errors, and what was typed stays.
+
+## Notifications (SQ-047, owner-approved in Lavish 2026-12-27)
+
+One card on Profile, between the name card and Payment details.
+
+- **Top of the card:** "Notifications" (19px) and muted "Pick what's worth a buzz. Amounts never show on your lock screen, and you're never notified about your own changes."
+- **A switch row:** at least 56px tall, a bold label with an optional muted 13px line under it, and the switch on the right. Rows in one group have thin lines between them.
+- **The switch:** a 52 by 32px pill with a 2px edge and a 20px round knob. Off: `chip` with a `muted` edge and knob on the left. On: `band` with a white knob on the right. Blocked: 45% opacity. The tap area is at least 44px tall. Whether it is on or off is always said in words to screen readers.
+- **Off:** only "On this phone" with "Off", then muted "Your phone will ask you to allow it."
+- **On:** "On this phone" with "On", then three groups with 17px headings.
+  - "About you": "Costs you're part of", "Payments to or from you".
+  - "About the trip": "New bookings", "Schedule changes" and "New ideas" (each with "At most one every 30 minutes for each trip"), "Approved ideas", "New people".
+  - "Trips", with "Switch one off to mute everything from it. Only you are affected.", then one row per trip. A trip that is off says "Muted".
+- **Couldn't turn on:** the off row, then in bold `owe`: "Couldn't turn on notifications. Please try again."
+- **Blocked:** "On this phone" with "Blocked by your phone", the switch faded, then a `chip` note with `Info`: "You blocked notifications for Sidequest before. Allow them in your phone's settings, then come back here."
+- **iPhone, not installed:** a `blue-soft` note with `Info`, "On iPhone, notifications work once Sidequest is on your home screen.", and a quiet full-width "Show me how" with `Export`.
+- **A browser that can't:** a `chip` note with `Info`: "This browser can't show Sidequest's notifications. On Android, open Sidequest in Chrome."
+- **The steps sheet** ("Show me how"): the sheet from the bottom with the app icon at 48px beside "Add it from the Share menu" (19px). Three rows with thin lines between them, each with its icon in a 40px `blue-soft` circle, a bold line and a muted 13px line:
+  - `Export`, "Tap Share", "In Safari it's at the bottom of the screen, or behind the three dots. In Chrome it's next to the address."
+  - `PlusSquare`, "Tap Add to Home Screen", "Scroll down the list if you don't see it."
+  - `Check`, "Tap Add", "Sidequest appears with your other apps."
+  - Then a `chip` note with `GoogleLogo`, "You may need to sign in with Google once more inside the app.", and a quiet full-width "Close".
+- **The notification itself:** the trip's name, then one line such as "Ben added Dinner at Quán Bụi". First names only, never an amount. Our icon, and the one-color badge in Android's status bar.
+- **Privacy note:** "What Sidequest keeps" gains "If you turn on notifications: an address your phone gives us so they can reach it." "Where it lives" ends with "Apple, Google or your browser's maker delivers notifications, if you turn them on."
