@@ -1,18 +1,57 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  Bell,
+  ChatCircleText,
+  EyeSlash,
+  Key,
+  Prohibit,
+  SuitcaseRolling,
+  Trash,
+  UserCircle,
+  UsersThree,
+  Wallet,
+} from "@phosphor-icons/react/dist/ssr";
 import { getOptionalUserForPage } from "@/lib/current-user";
 import { TaskBand } from "@/components/task-band";
-import { cardClass, screenClass } from "@/components/ui";
+import { cardClass, focusRing, screenClass } from "@/components/ui";
 
 // Public on purpose (outside the proxy matcher): people read it before signing in, and
-// Google asks for a public link before the sign-in app is published. The words are static;
-// only the back link depends on who is looking, so only it waits inside Suspense.
+// Google asks for a public link before the sign-in app is published. The words are the same
+// for everyone and never wait; only the back link and the links inside the cards depend on
+// who is looking, so only they wait inside Suspense.
 async function PrivacyBand() {
   const user = await getOptionalUserForPage();
   return user ? (
-    <TaskBand backHref="/profile" backLabel="Profile" title="Privacy note" />
+    <TaskBand backHref="/profile" backLabel="Profile" title="Your data and privacy" />
   ) : (
-    <TaskBand backHref="/" backLabel="Sidequest" title="Privacy note" />
+    <TaskBand backHref="/" backLabel="Sidequest" title="Your data and privacy" />
+  );
+}
+
+// A signed-out visitor's page never contains what is in here.
+async function SignedIn({ children }: { children: React.ReactNode }) {
+  return (await getOptionalUserForPage()) ? children : null;
+}
+
+function CardLinks({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <SignedIn>{children}</SignedIn>
+    </Suspense>
+  );
+}
+
+function CardLink({ href, icon: Icon, children }: { href: string; icon: typeof Bell; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className={`inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm font-bold text-blue-text underline underline-offset-2 ${focusRing}`}
+    >
+      <Icon size={14} weight="bold" aria-hidden="true" />
+      {children}
+    </Link>
   );
 }
 
@@ -27,24 +66,88 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const listClass = "grid list-disc gap-1.5 pl-5";
 
-export const metadata: Metadata = { title: "Privacy note | Sidequest" };
+const shortVersion = [
+  [EyeSlash, "Sidequest doesn't read your contacts, messages or location. It only gets the photos you pick."],
+  [Key, "Google signs you in. We never see your password."],
+  [UsersThree, "Only people in a trip can see that trip in the app."],
+  [Prohibit, "No ads, no trackers of our own, and your data is never sold."],
+  [Trash, "You can delete your account yourself, any time."],
+] as const;
+
+export const metadata: Metadata = { title: "Your data and privacy | Sidequest" };
 
 export default function PrivacyPage() {
   return (
     <>
-      <Suspense fallback={<TaskBand backHref="/" backLabel="Sidequest" title="Privacy note" />}>
+      <Suspense fallback={<TaskBand backHref="/" backLabel="Sidequest" title="Your data and privacy" />}>
         <PrivacyBand />
       </Suspense>
       <main className={screenClass}>
-        <Section title="What Sidequest keeps">
+        <Section title="The short version">
+          <ul className="grid gap-2.5">
+            {shortVersion.map(([Icon, words]) => (
+              <li key={words} className="flex items-start gap-2.5">
+                <Icon size={20} weight="bold" aria-hidden="true" className="mt-px shrink-0 text-blue-text" />
+                <span className="min-w-0">{words}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        <Section title="What we keep">
           <ul className={listClass}>
             <li>From Google: your name, email and photo.</li>
-            <li>What you add to trips: ideas, votes, the schedule, costs and payments.</li>
-            <li>Payment details and QR images you save, and receipts you add.</li>
-            <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
-            <li>If you turn on notifications: an address your phone gives us so they can reach it.</li>
+            <li>What you add to trips: ideas, votes, the schedule, bookings, costs and payments.</li>
+            <li>Payment details, QR images and receipts you add.</li>
             <li>Feedback you send, with the screen you were on and your phone and browser type.</li>
+            <li>If you turn on notifications: an address your phone gives us so they can reach it.</li>
+            <li>A sign-in record, so you stay signed in. It doesn&apos;t include your internet address or phone type.</li>
           </ul>
+          <CardLinks>
+            <CardLink href="/profile#notifications" icon={Bell}>
+              Choose your notifications
+            </CardLink>
+            <CardLink href="/feedback" icon={ChatCircleText}>
+              See the feedback you sent
+            </CardLink>
+          </CardLinks>
+        </Section>
+        <Section title="What we never ask for">
+          <ul className={listClass}>
+            <li>
+              Card numbers, PINs, passwords or one-time codes. If anyone asks for these in Sidequest&apos;s name, it
+              isn&apos;t us.
+            </li>
+            <li>Your contacts, messages, location or photo library.</li>
+          </ul>
+        </Section>
+        <Section title="Who sees it">
+          <ul className={listClass}>
+            <li>A trip: only the people in it.</li>
+            <li>Your payment details: only people in a trip with you right now.</li>
+            <li>A payment receipt: only the person who paid and the person paid.</li>
+            <li>
+              A receipt photo on a cost: everyone in the trip right now. It stays with the trip if the person who
+              added it deletes their account.
+            </li>
+            <li>Your email: nobody in your trips. We use it to sign you in.</li>
+          </ul>
+          <CardLinks>
+            <CardLink href="/profile#payment-details" icon={Wallet}>
+              Check your payment details
+            </CardLink>
+          </CardLinks>
+        </Section>
+        <Section title="What Sidequest's maker can see">
+          <p>
+            One person runs Sidequest. To fix problems, they can open the database, so they could see trips, costs and
+            photos there.
+          </p>
+          <p>
+            Payment details and QR images are locked with a separate key, so they can&apos;t be read just by opening
+            the database. Only the type, such as GCash, Maya or bank, can be read there. The maker looks after that
+            key because the app needs it to show the details to your friends.
+          </p>
+          <p>We&apos;d rather tell you this than promise that nobody could ever look.</p>
         </Section>
         <Section title="What's saved on phones">
           <ul className={listClass}>
@@ -57,45 +160,54 @@ export default function PrivacyPage() {
             <li>Signing out erases everything saved on that phone.</li>
           </ul>
         </Section>
-        <Section title="Who sees it">
+        <Section title="Companies that help run it">
           <ul className={listClass}>
-            <li>Only people in a trip see that trip.</li>
-            <li>Your payment details: only people in a trip with you right now.</li>
-            <li>A receipt: only the person who paid and the person paid.</li>
+            <li>Vercel runs the website and stores images. Its visit logs can include your internet address.</li>
+            <li>Neon stores the database.</li>
             <li>
-              A receipt photo on a cost: everyone in the trip right now. It stays with the trip if the person who
-              added it deletes their account.
+              Google signs you in and shows the small maps. When a map loads, Google sees the place and your internet
+              address, and may use its own cookies.
             </li>
-            <li>Your email: nobody. It&apos;s only used to sign you in.</li>
-            <li>
-              Google, for the small maps on ideas and stays: the place on the map, and your internet address when a
-              map loads. Google may also use its own cookies there.
-            </li>
+            <li>Apple, Google or your browser&apos;s maker delivers notifications, if you turn them on.</li>
           </ul>
+          <p className="text-[13px] text-muted">Some of these companies keep data outside the Philippines.</p>
         </Section>
-        <Section title="Where it lives">
-          <p>
-            On Vercel (the website) and Neon (the database). Images are in private storage and only open after
-            the app checks who you are. Sidequest never sells your data, and has no ads or trackers of its own. Apple, Google or your
-            browser&apos;s maker delivers notifications, if you turn them on.
-          </p>
+        <Section title="How long we keep it">
+          <ul className={listClass}>
+            <li>Trips stay until the trip&apos;s owner deletes them.</li>
+            <li>Your own details stay until you change them or delete your account.</li>
+          </ul>
+          <CardLinks>
+            <CardLink href="/trips" icon={SuitcaseRolling}>
+              Go to my trips
+            </CardLink>
+            <CardLink href="/profile" icon={UserCircle}>
+              Change your details
+            </CardLink>
+          </CardLinks>
         </Section>
         <Section title="Deleting your account">
           <p>
             Go to Profile, then Delete my account. Your name, email, photo, payment details, feedback and your
             receipts are deleted. Costs and payments you were part of stay in the trip as &quot;Former member&quot;, so
-            your friends&apos; balances still add up. Signing in again later starts a new, empty account.
+            your friends&apos; balances still add up.
           </p>
+          <p>Signing in again later starts a new, empty account.</p>
+          <CardLinks>
+            <CardLink href="/profile/delete" icon={Trash}>
+              Delete my account
+            </CardLink>
+          </CardLinks>
         </Section>
         <p className="text-[13px] text-muted">
-          Questions? Ask the person who invited you, or Sidequest&apos;s maker on{" "}
+          Want to see, correct or delete your data, or have a question? Write to{" "}
           <a
-            href="https://github.com/teejnavarro/sidequest-app"
+            href="mailto:sidequestapprho@gmail.com"
             className="font-bold text-blue-text underline underline-offset-2"
           >
-            GitHub
+            sidequestapprho@gmail.com
           </a>
-          .
+          . You can also take a complaint to the National Privacy Commission.
         </p>
         <p className="text-[13px] text-muted">Updated 2 January 2027.</p>
       </main>
