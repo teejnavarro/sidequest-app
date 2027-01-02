@@ -41,8 +41,8 @@ async function send(fields: Record<string, string> = {}) {
   return actions.sendFeedbackAction({ errors: {}, values: { kind: "", message: "" }, outcome: "editing" }, form);
 }
 
-// What the form says goes along with the message.
-async function alsoSent(screen: "costs" | null, device: string | null) {
+// What the form says goes along with the message, and the screen it really posts.
+async function formWith(screen: "costs" | null, device: string | null) {
   let form;
   try {
     form = await import("@/components/feedback-form");
@@ -50,7 +50,11 @@ async function alsoSent(screen: "costs" | null, device: string | null) {
     return expect.fail(`src/components/feedback-form.tsx can't be used: ${error}`);
   }
   const html = renderToStaticMarkup(createElement(form.FeedbackForm, { screen, device }));
-  return [...html.matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line!.replace(/<[^>]*>/g, ""));
+  const box = html.match(/<input[^>]*name="screen"[^>]*>/)?.[0];
+  return {
+    alsoSent: [...html.matchAll(/<li[^>]*>([^]*?)<\/li>/g)].map(([, line]) => line!.replace(/<[^>]*>/g, "")),
+    postedScreen: box?.match(/value="([^"]*)"/)?.[1] ?? "",
+  };
 }
 
 let waiting: (() => unknown)[]; // what Next.js runs once the answer has gone out
@@ -78,7 +82,10 @@ describe("what is stored", () => {
     expect(mocks.sendFeedback.mock.calls).toEqual([
       ["u1", ID, { kind: "bug", message: MESSAGE, screen: "costs", device: "Android, Chrome" }],
     ]);
-    expect(await alsoSent("costs", "Android, Chrome")).toEqual(["Your name", "Screen: Costs", "Phone: Android, Chrome"]);
+    expect(await formWith("costs", "Android, Chrome")).toEqual({
+      alsoSent: ["Your name", "Screen: Costs", "Phone: Android, Chrome"],
+      postedScreen: "costs",
+    });
   });
 
   it("has no screen or device that Sidequest doesn't know, and the form shows none", async () => {
@@ -87,7 +94,7 @@ describe("what is stored", () => {
     expect(mocks.sendFeedback.mock.calls).toEqual([
       ["u1", ID, { kind: "bug", message: MESSAGE, screen: null, device: null }],
     ]);
-    expect(await alsoSent(null, null)).toEqual(["Your name"]);
+    expect(await formWith(null, null)).toEqual({ alsoSent: ["Your name"], postedScreen: "" });
   });
 });
 
